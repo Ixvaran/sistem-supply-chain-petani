@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="id" data-color-scheme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgriSync — Sistem Rantai Pasok Pertanian Terpadu</title>
+  <meta name="description" content="AgriSync membantu petani, distributor, dan Bulog terhubung dalam satu ekosistem digital untuk ketahanan pangan yang lebih baik di Indonesia." />
+  <meta name="keywords" content="supply chain pertanian, petani digital, pupuk, Bulog, panen, AgriSync" />
+
+  <!-- Preconnect for Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS for map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ===== LANDING PAGE ===== -->
+  <div id="landing-page" class="page active">
+
+    <!-- Navbar -->
+    <nav class="navbar" id="navbar">
+      <div class="nav-container">
+        <a href="#" class="nav-brand" id="nav-logo">
+          <span class="brand-icon">🌾</span>
+          <span class="brand-text">AgriSync</span>
+        </a>
+        <div class="nav-links">
+          <a href="#fitur" class="nav-link" id="nav-fitur">Fitur</a>
+          <a href="#cara-kerja" class="nav-link" id="nav-cara">Cara Kerja</a>
+          <a href="#dampak" class="nav-link" id="nav-dampak">Dampak</a>
+          <button class="btn-primary" id="btn-masuk" onclick="showApp('petani')">Masuk Dasbor</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero" id="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-overlay"></div>
+      <div class="hero-particles" id="hero-particles"></div>
+      <div class="hero-content">
+        <div class="hero-badge" id="hero-badge">
+          <span class="badge-dot"></span>
+          Sistem Aktif — 1.247 Petani Terdaftar
+        </div>
+        <h1 class="hero-title" id="hero-title">
+          Dari Sawah ke
+          <span class="gradient-text">Pasar Nasional</span>,
+          <br />Satu Ekosistem Digital
+        </h1>
+        <p class="hero-desc" id="hero-desc">
+          AgriSync menghubungkan petani, distributor pupuk, Bulog, dan perbankan dalam satu platform terintegrasi berbasis data. Cukup satu titik GPS dan satu angka luas lahan — kami yang urus sisanya.
+        </p>
+        <div class="hero-cta" id="hero-cta">
+          <button class="btn-primary btn-lg" id="btn-hero-petani" onclick="showApp('petani')">
+            <span>🌾</span> Masuk sebagai Petani
+          </button>
+          <button class="btn-glass btn-lg" id="btn-hero-bulog" onclick="showApp('bulog')">
+            <span>📊</span> Dasbor Bulog / Pembeli
+          </button>
+        </div>
+        <div class="hero-stats" id="hero-stats">
+          <div class="stat-item">
+            <div class="stat-number" id="stat-1">12.450</div>
+            <div class="stat-label">Hektar Terdata</div>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <div class="stat-number" id="stat-2">3.280</div>
+            <div class="stat-label">Ton Proyeksi Panen</div>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <div class="stat-number" id="stat-3">48</div>
+            <div class="stat-label">Kabupaten Aktif</div>
+          </div>
+        </div>
+      </div>
+      <div class="hero-scroll-hint" id="hero-scroll">
+        <span>Gulir ke bawah</span>
+        <div class="scroll-arrow"></div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="section" id="fitur">
+      <div class="section-container">
+        <div class="section-header">
+          <div class="section-tag">Fitur Utama</div>
+          <h2 class="section-title">Teknologi yang Berpihak<br />pada Petani</h2>
+          <p class="section-desc">Dirancang dengan prinsip inklusi teknologi — petani hanya perlu input minimal, sistem yang bekerja keras.</p>
+        </div>
+        <div class="features-grid" id="features-grid">
+          <div class="feature-card" id="feat-1">
+            <div class="feature-icon">📍</div>
+            <h3>1-Tap GPS Input</h3>
+            <p>Cukup tekan "Kirim Lokasi". Sistem secara otomatis mengonversi koordinat GPS menjadi data hierarki wilayah (desa → kecamatan → kabupaten) via Reverse Geocoding API.</p>
+          </div>
+          <div class="feature-card" id="feat-2">
+            <div class="feature-icon">🧮</div>
+            <h3>Kalkulasi Pupuk Otomatis</h3>
+            <p>Formula <em>K = L × D<sub>varietas</sub></em> langsung menghitung tonase pupuk urea yang dibutuhkan berdasarkan luas lahan dan varietas padi yang dipilih petani.</p>
+          </div>
+          <div class="feature-card" id="feat-3">
+            <div class="feature-icon">🌦️</div>
+            <h3>Proyeksi Panen Berbasis Cuaca</h3>
+            <p>Integrasi API BMKG menghasilkan koefisien risiko iklim (ε<sub>cuaca</sub>) yang menyesuaikan estimasi hasil panen secara otomatis berdasarkan data curah hujan nyata.</p>
+          </div>
+          <div class="feature-card" id="feat-4">
+            <div class="feature-icon">🗺️</div>
+            <h3>Peta Dasbor Real-Time</h3>
+            <p>Distributor pupuk melihat peta heatmap demand di seluruh kecamatan. Indikator menyala 14 hari sebelum jadwal pemupukan untuk antisipasi kelangkaan stok.</p>
+          </div>
+          <div class="feature-card" id="feat-5">
+            <div class="feature-icon">📦</div>
+            <h3>Notifikasi Proyeksi Bulog</h3>
+            <p>Agregasi data ribuan petani per kabupaten menghasilkan proyeksi panen raya. Bulog menerima alert 90 hari sebelum panen untuk menyiapkan anggaran dan armada truk.</p>
+          </div>
+          <div class="feature-card" id="feat-6">
+            <div class="feature-icon">🏦</div>
+            <h3>Credit Scoring Alternatif</h3>
+            <p>Rekam jejak digital (lokasi lahan valid + histori panen tepat waktu) dikonversi menjadi skor kredit alternatif, memudahkan akses Kredit Usaha Rakyat (KUR) tanpa survei.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="section section-dark" id="cara-kerja">
+      <div class="section-container">
+        <div class="section-header">
+          <div class="section-tag">Alur Sistem</div>
+          <h2 class="section-title">Bagaimana AgriSync<br />Bekerja?</h2>
+        </div>
+        <div class="flow-timeline" id="flow-timeline">
+          <div class="flow-item" id="flow-1">
+            <div class="flow-number">01</div>
+            <div class="flow-content">
+              <div class="flow-actor">🌾 Petani (Hulu)</div>
+              <h3>Input GPS + Pilih Varietas</h3>
+              <p>Petani membuka aplikasi, tekan "Kirim Lokasi", pilih luas lahan (misal 1.5 Ha) dan varietas Ciherang. Proses selesai dalam 30 detik.</p>
+              <div class="flow-output">Output: Kalender digital jadwal pupuk + estimasi RAB</div>
+            </div>
+          </div>
+          <div class="flow-connector"></div>
+          <div class="flow-item" id="flow-2">
+            <div class="flow-number">02</div>
+            <div class="flow-content">
+              <div class="flow-actor">🚛 Distributor (Tengah)</div>
+              <h3>Peringatan Demand 14 Hari</h3>
+              <p>Sistem secara otomatis menghitung bahwa titik koordinat tersebut membutuhkan pupuk dalam 14 hari. Peta heatmap distributor menyala merah.</p>
+              <div class="flow-output">Output: Peta demand aktif, stok urea dikirim sebelum kelangkaan</div>
+            </div>
+          </div>
+          <div class="flow-connector"></div>
+          <div class="flow-item" id="flow-3">
+            <div class="flow-number">03</div>
+            <div class="flow-content">
+              <div class="flow-actor">🏢 Bulog/Pasar (Hilir)</div>
+              <h3>Proyeksi Agregat Kabupaten</h3>
+              <p>Sistem GROUP BY data ribuan petani. Bulog menerima notifikasi proyeksi panen 500 Ton di Kab. X, 3 bulan ke depan.</p>
+              <div class="flow-output">Output: Anggaran & armada truk siap, harga gabah stabil</div>
+            </div>
+          </div>
+          <div class="flow-connector"></div>
+          <div class="flow-item" id="flow-4">
+            <div class="flow-number">04</div>
+            <div class="flow-content">
+              <div class="flow-actor">🏦 Perbankan</div>
+              <h3>KUR Tanpa Survei Lapangan</h3>
+              <p>Rekam jejak digital petani (GPS valid + histori tepat waktu) dikonversi otomatis menjadi Alternative Credit Score untuk pengajuan KUR.</p>
+              <div class="flow-output">Output: Persetujuan kredit lebih cepat, tanpa prosedur berbelit</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Impact Section -->
+    <section class="section" id="dampak">
+      <div class="section-container">
+        <div class="section-header">
+          <div class="section-tag">Dampak SDGs</div>
+          <h2 class="section-title">Membangun Ketahanan<br />Pangan Indonesia</h2>
+        </div>
+        <div class="sdgs-grid" id="sdgs-grid">
+          <div class="sdg-card" id="sdg-1">
+            <div class="sdg-number">SDG 1</div>
+            <div class="sdg-icon">🚫💸</div>
+            <h3>Tanpa Kemiskinan</h3>
+            <p>Kredit alternatif berbasis data mengurangi kesenjangan akses keuangan bagi petani kecil.</p>
+          </div>
+          <div class="sdg-card" id="sdg-2">
+            <div class="sdg-number">SDG 2</div>
+            <div class="sdg-icon">🌾</div>
+            <h3>Tanpa Kelaparan</h3>
+            <p>Optimasi distribusi pupuk dan proyeksi panen menjaga stabilitas pasokan beras nasional.</p>
+          </div>
+          <div class="sdg-card" id="sdg-9">
+            <div class="sdg-number">SDG 9</div>
+            <div class="sdg-icon">⚙️</div>
+            <h3>Industri & Infrastruktur</h3>
+            <p>Digitalisasi rantai pasok pertanian membangun infrastruktur data yang inklusif dan berkelanjutan.</p>
+          </div>
+          <div class="sdg-card" id="sdg-17">
+            <div class="sdg-number">SDG 17</div>
+            <div class="sdg-icon">🤝</div>
+            <h3>Kemitraan</h3>
+            <p>Menjembatani petani, pemerintah (Bulog), distributor, dan perbankan dalam satu ekosistem data.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard Selector -->
+    <section class="section section-cta" id="cta-section">
+      <div class="section-container">
+        <h2 class="section-title">Pilih Peran Anda</h2>
+        <p class="section-desc">Setiap aktor dalam ekosistem mendapatkan dasbor yang dirancang khusus untuk kebutuhannya.</p>
+        <div class="role-cards" id="role-cards">
+          <div class="role-card" id="role-petani" onclick="showApp('petani')">
+            <div class="role-emoji">🌾</div>
+            <h3>Petani</h3>
+            <p>Input lahan, lihat jadwal pupuk & estimasi RAB panen</p>
+            <div class="role-arrow">→</div>
+          </div>
+          <div class="role-card" id="role-distributor" onclick="showApp('distributor')">
+            <div class="role-emoji">🚛</div>
+            <h3>Distributor Pupuk</h3>
+            <p>Peta demand real-time & manajemen jadwal kirim</p>
+            <div class="role-arrow">→</div>
+          </div>
+          <div class="role-card" id="role-bulog" onclick="showApp('bulog')">
+            <div class="role-emoji">🏢</div>
+            <h3>Bulog / Pembeli</h3>
+            <p>Proyeksi agregat panen & perencanaan logistik</p>
+            <div class="role-arrow">→</div>
+          </div>
+          <div class="role-card" id="role-bank" onclick="showApp('bank')">
+            <div class="role-emoji">🏦</div>
+            <h3>Perbankan</h3>
+            <p>Credit scoring alternatif & histori panen petani</p>
+            <div class="role-arrow">→</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer" id="footer">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <span class="brand-icon">🌾</span>
+          <span>AgriSync</span>
+        </div>
+        <p>Purwarupa Sistem Rantai Pasok Pertanian Terpadu untuk ketahanan pangan Indonesia (SDGs)</p>
+        <p class="footer-credit">Dikembangkan sebagai Proyek Akhir Basis Data · 2026</p>
+      </div>
+    </footer>
+  </div>
+
+
+  <!-- ===== APP PAGES ===== -->
+  <div id="app-container" class="page">
+
+    <!-- App Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <button class="sidebar-back" id="btn-back" onclick="showLanding()">← Kembali</button>
+        <div class="sidebar-brand">
+          <span>🌾</span> AgriSync
+        </div>
+      </div>
+
+      <!-- Role Switcher -->
+      <div class="role-switcher" id="role-switcher">
+        <button class="role-btn active" id="rbtn-petani" onclick="switchRole('petani')">🌾 Petani</button>
+        <button class="role-btn" id="rbtn-distributor" onclick="switchRole('distributor')">🚛 Distributor</button>
+        <button class="role-btn" id="rbtn-bulog" onclick="switchRole('bulog')">🏢 Bulog</button>
+        <button class="role-btn" id="rbtn-bank" onclick="switchRole('bank')">🏦 Bank</button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <!-- Dynamically filled by JS -->
+      </nav>
+
+      <!-- Sidebar Footer: user info + logout -->
+      <div class="sidebar-footer">
+        <div class="sidebar-user" id="sidebar-user">
+          <div class="user-avatar" id="user-avatar">P</div>
+          <div class="user-info">
+            <div class="user-name" id="user-name">—</div>
+            <div class="user-role" id="user-role-label">—</div>
+          </div>
+        </div>
+        <button onclick="doLogout()" style="width:100%;margin-top:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:var(--red-400);border-radius:var(--radius-md);padding:8px;font-size:0.8rem;cursor:pointer;font-family:var(--font-body);">🚪 Keluar / Ganti Akun</button>
+      </div>
+    </aside>
+
+    <!-- App Main Content -->
+    <main class="app-main" id="app-main">
+      <!-- Dynamic content injected by JS -->
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" style="display:none"></nav>
+  </div>
+
+  <!-- Floating Mobile App Simulation Toggler -->
+  <div class="mobile-simulator-toggle-container" style="display:none">
+    <button onclick="toggleMobileSimulator()" class="simulator-toggle-btn">
+      <span class="btn-icon">📱</span>
+      <span class="btn-text">Simulasi HP</span>
+    </button>
+  </div>
+
+  <!-- Leaflet JS for Map -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+
+  <!-- ===== AUTH MODAL ===== -->
+  <div id="auth-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:16px">
+    <div style="background:var(--surface-card);border:1px solid var(--surface-border);border-radius:var(--radius-xl);padding:40px 36px;width:100%;max-width:440px;box-shadow:0 24px 80px rgba(0,0,0,0.5);position:relative">
+      <!-- Close -->
+      <button onclick="hideAuthModal()" style="position:absolute;top:16px;right:16px;background:none;border:none;color:var(--text-muted);font-size:1.4rem;cursor:pointer;line-height:1">✕</button>
+
+      <!-- Logo -->
+      <div style="text-align:center;margin-bottom:28px">
+        <div style="font-size:2.5rem;margin-bottom:8px">🌾</div>
+        <div style="font-family:var(--font-display);font-size:1.4rem;font-weight:700">AgriSync</div>
+        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px">Sistem Rantai Pasok Pertanian Terpadu</div>
+      </div>
+
+      <!-- Tabs -->
+      <div style="display:flex;gap:0;border:1px solid var(--surface-border);border-radius:var(--radius-md);overflow:hidden;margin-bottom:24px">
+        <button class="auth-tab active" id="auth-tab-login"    onclick="showAuthTab('login')"    style="flex:1;padding:10px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;font-family:var(--font-body);font-size:0.85rem;font-weight:600;transition:all 0.2s">Masuk</button>
+        <button class="auth-tab"        id="auth-tab-register" onclick="showAuthTab('register')" style="flex:1;padding:10px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;font-family:var(--font-body);font-size:0.85rem;font-weight:600;transition:all 0.2s">Daftar Petani</button>
+      </div>
+      <input type="hidden" id="auth-target-role" value="petani" />
+
+      <!-- Error message -->
+      <div id="auth-error" style="color:var(--red-400);font-size:0.82rem;text-align:center;min-height:20px;margin-bottom:8px"></div>
+
+      <!-- LOGIN FORM -->
+      <div id="auth-login-form">
+        <div class="form-group" style="margin-bottom:14px">
+          <label class="form-label" for="login-username">Username</label>
+          <input type="text" class="form-input" id="login-username" placeholder="Masukkan username" autocomplete="username" />
+        </div>
+        <div class="form-group" style="margin-bottom:20px">
+          <label class="form-label" for="login-password">Password</label>
+          <input type="password" class="form-input" id="login-password" placeholder="Masukkan password" autocomplete="current-password" />
+        </div>
+        <button class="btn-primary" id="btn-login" onclick="doLogin()" style="width:100%;padding:13px;font-size:0.95rem">Masuk</button>
+        <div style="text-align:center;margin-top:16px;font-size:0.8rem;color:var(--text-muted)">
+          Akun demo: <code>petani</code>/<code>petani123</code> · <code>bulog</code>/<code>bulog123</code> · <code>distributor</code>/<code>dist123</code> · <code>bank</code>/<code>bank123</code>
+        </div>
+      </div>
+
+      <!-- REGISTER FORM -->
+      <div id="auth-register-form" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group">
+            <label class="form-label" for="reg-nama">Nama Lengkap *</label>
+            <input type="text" class="form-input" id="reg-nama" placeholder="Nama Anda" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-hp">No. HP</label>
+            <input type="tel" class="form-input" id="reg-hp" placeholder="08xxx" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-username">Username *</label>
+            <input type="text" class="form-input" id="reg-username" placeholder="username unik" autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-password">Password *</label>
+            <input type="password" class="form-input" id="reg-password" placeholder="min 6 karakter" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-kecamatan">Kecamatan</label>
+            <input type="text" class="form-input" id="reg-kecamatan" placeholder="Kecamatan" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-kabupaten">Kabupaten</label>
+            <input type="text" class="form-input" id="reg-kabupaten" placeholder="Kabupaten" />
+          </div>
+        </div>
+        <div class="form-group" style="margin:10px 0 20px">
+          <label class="form-label" for="reg-provinsi">Provinsi</label>
+          <input type="text" class="form-input" id="reg-provinsi" placeholder="mis. Jawa Barat" />
+        </div>
+        <button class="btn-primary" id="btn-register" onclick="doRegister()" style="width:100%;padding:13px;font-size:0.95rem">Daftar Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
