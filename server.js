@@ -6,10 +6,11 @@
 const express = require('express');
 const mysql   = require('mysql2/promise');
 const cors    = require('cors');
+const os      = require('os');
 require('dotenv').config();
 
 const app  = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // =============================================
 // DATABASE CONNECTION
@@ -30,6 +31,16 @@ const pool = mysql.createPool({
 // =============================================
 app.use(cors({ origin: '*', credentials: true }));
 app.use(express.json());
+app.get('/sw.js', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Service-Worker-Allowed', '/');
+  next();
+});
+app.get('/manifest.webmanifest', (_req, res, next) => {
+  res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  next();
+});
 app.use(express.static(__dirname));
 
 // Simple request logger
@@ -747,11 +758,27 @@ app.get('/api/ping', async (_req, res) => {
 // =============================================
 // START SERVER
 // =============================================
-app.listen(PORT, async () => {
+function getLanIps() {
+  const nets = os.networkInterfaces();
+  const ips = [];
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        ips.push(net.address);
+      }
+    }
+  }
+  return ips;
+}
+
+app.listen(PORT, '0.0.0.0', async () => {
   console.log('\n╔════════════════════════════════════════╗');
   console.log('║   🌾  AgriSync API Server              ║');
   console.log('╚════════════════════════════════════════╝');
   console.log(`\n   Server  : http://localhost:${PORT}`);
+  getLanIps().forEach(ip => {
+    console.log(`   HP / LAN: http://${ip}:${PORT}`);
+  });
   console.log(`   API Base: http://localhost:${PORT}/api`);
   console.log(`   Health  : http://localhost:${PORT}/api/ping\n`);
 

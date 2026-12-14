@@ -1,0 +1,52 @@
+{
+  "name": "AgriSync — Aplikasi Petani & Rantai Pasok",
+  "short_name": "AgriSync",
+  "description": "Aplikasi mobile petani untuk pencatatan lahan, jadwal pupuk, cuaca sawah, dan proyeksi panen.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0d261a",
+  "background_color": "#0b1410",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tambah Lahan",
+      "short_name": "Tambah Lahan",
+      "url": "/?source=pwa&view=input",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Timeline Tanam",
+      "short_name": "Timeline",
+      "url": "/?source=pwa&view=timeline",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Toko Pupuk",
+      "short_name": "Toko Pupuk",
+      "url": "/?source=pwa&view=toko_peta",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

@@ -4,21 +4,37 @@
    ============================================= */
 
 // =============================================
-// SECTION 1: API CLIENT
+// SECTION 1: API CLIENT & OFFLINE SUPPORT
 // =============================================
-const API = 'http://localhost:3000/api';
+const API = window.location.protocol === 'file:' ? 'http://localhost:3000/api' : '/api';
+
+function setOfflineBanner(show) {
+  const banner = document.getElementById('offline-banner');
+  if (banner) banner.hidden = !show;
+}
 
 async function apiFetch(method, path, body) {
   const opts = { method, headers: { 'Content-Type': 'application/json' } };
   if (body) opts.body = JSON.stringify(body);
   try {
-    const res  = await fetch(API + path, opts);
+    const res = await fetch(API + path, opts);
+    const fromOfflineCache = res.headers.get('X-AgriSync-Offline') === '1';
+    if (fromOfflineCache || !navigator.onLine) {
+      setOfflineBanner(true);
+    } else if (res.ok) {
+      setOfflineBanner(false);
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Terjadi kesalahan pada server');
     return data;
   } catch (err) {
     if (err.message.includes('Failed to fetch') || err.message.includes('NetworkError')) {
-      throw new Error('Tidak dapat terhubung ke server API.\nPastikan server berjalan: node server.js (port 3000)');
+      setOfflineBanner(!navigator.onLine);
+      throw new Error(
+        navigator.onLine
+          ? 'Tidak dapat terhubung ke server AgriSync. Pastikan server berjalan di port 3000.'
+          : 'Sedang tidak ada koneksi internet. Cek sinyal HP Anda lalu coba lagi.'
+      );
     }
     throw err;
   }
@@ -77,6 +93,157 @@ function formatRupiahCompact(value) {
 
 function daysAgo(n) {
   const d = new Date(); d.setDate(d.getDate() - n); return d;
+}
+
+function formatKarung(kg) {
+  const num = Number(kg) || 0;
+  const karung = num / 50;
+  const karungStr = Number.isInteger(karung)
+    ? karung.toLocaleString('id-ID')
+    : karung.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${num.toLocaleString('id-ID')} kg (${karungStr} karung)`;
+}
+
+function formatKarungShort(kg) {
+  const num = Number(kg) || 0;
+  const karung = num / 50;
+  return Number.isInteger(karung)
+    ? `${karung.toLocaleString('id-ID')} krg`
+    : `${karung.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} krg`;
+}
+
+// =============================================
+// SECTION 3B: THEME CONTROLLER (LIGHT / DARK)
+// =============================================
+function getStoredColorScheme() {
+  try {
+    const val = localStorage.getItem('color-scheme');
+    return val === 'light' || val === 'dark' ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function getSystemColorScheme() {
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+function getResolvedColorScheme() {
+  return getStoredColorScheme() || getSystemColorScheme();
+}
+
+function getMapTileUrl() {
+  return getResolvedColorScheme() === 'light'
+    ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+}
+
+function refreshActiveMapTiles() {
+  const tileUrl = getMapTileUrl();
+  const swapLayer = mapObj => {
+    if (!mapObj) return;
+    let swapped = false;
+    mapObj.eachLayer(layer => {
+      if (layer && typeof layer.setUrl === 'function') {
+        layer.setUrl(tileUrl);
+        swapped = true;
+      }
+    });
+    if (!swapped) {
+      L.tileLayer(tileUrl, { attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(mapObj);
+    }
+  };
+  swapLayer(leafletMap);
+  document.querySelectorAll('[id^="lahan-toko-map-"]').forEach(el => {
+    if (el._leaflet_map) swapLayer(el._leaflet_map);
+  });
+}
+
+function syncThemeState() {
+  const stored = getStoredColorScheme();
+  const resolved = stored || getSystemColorScheme();
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) meta.content = stored || 'light dark';
+  if (stored) {
+    document.documentElement.dataset.theme = stored;
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+  const themeMeta = document.getElementById('meta-theme-color');
+  if (themeMeta) {
+    themeMeta.content = resolved === 'light' ? '#f3f7f4' : '#0d261a';
+  }
+  refreshActiveMapTiles();
+
+  const segGroup = document.getElementById('theme-segmented-control');
+  if (segGroup) {
+    const activeMode = stored || 'system';
+    segGroup.querySelectorAll('.theme-seg-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === activeMode);
+    });
+  }
+}
+
+function setColorSchemePreference(mode) {
+  try {
+    if (mode === 'light' || mode === 'dark') {
+      localStorage.setItem('color-scheme', mode);
+    } else {
+      localStorage.removeItem('color-scheme');
+    }
+  } catch {}
+  syncThemeState();
+}
+
+function toggleColorScheme() {
+  const current = getResolvedColorScheme();
+  const target = current === 'dark' ? 'light' : 'dark';
+  const system = getSystemColorScheme();
+  setColorSchemePreference(target === system ? 'system' : target);
+}
+
+// =============================================
+// SECTION 3C: PWA INSTALL & STANDALONE HELPERS
+// =============================================
+let deferredInstallPrompt = null;
+
+function isStandaloneMode() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function isIosSafari() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+}
+
+function updateInstallButtons() {
+  const canShow = !isStandaloneMode() && Boolean(deferredInstallPrompt || isIosSafari());
+  ['btn-landing-install', 'btn-top-install', 'btn-menu-install'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.hidden = !canShow;
+  });
+}
+
+function hideIosInstallModal() {
+  const el = document.getElementById('ios-install-modal');
+  if (el) el.style.display = 'none';
+}
+
+async function promptPwaInstall() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    try {
+      await deferredInstallPrompt.userChoice;
+    } catch {}
+    deferredInstallPrompt = null;
+    updateInstallButtons();
+    return;
+  }
+  if (isIosSafari()) {
+    const el = document.getElementById('ios-install-modal');
+    if (el) el.style.display = 'flex';
+    return;
+  }
+  alert('Untuk memasang AgriSync di HP: buka menu browser (⋮) lalu pilih "Tambahkan ke Layar Utama / Install app".');
 }
 
 // =============================================
@@ -198,7 +365,7 @@ function renderLahanCard(p, isSelected) {
       <div class="lahan-card-stats">
         <div><div class="lahan-stat-val">${p.tonase_est} ton</div><div class="lahan-stat-lbl">Est. Panen</div></div>
         <div><div class="lahan-stat-val">${p.hari_panen > 0 ? p.hari_panen + 'h' : 'Siap'}</div><div class="lahan-stat-lbl">Menuju Panen</div></div>
-        <div><div class="lahan-stat-val">${(p.kebutuhan_pupuk/1000).toFixed(2)}t</div><div class="lahan-stat-lbl">Pupuk</div></div>
+        <div><div class="lahan-stat-val">${formatKarungShort(p.kebutuhan_pupuk)}</div><div class="lahan-stat-lbl">${p.kebutuhan_pupuk} kg</div></div>
       </div>
       ${isSelected ? '<div class="lahan-card-selected-bar"></div>' : ''}
     </div>`;
@@ -228,7 +395,7 @@ function renderLahanDetail(p) {
   }
 
   return `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px">
+    <div class="detail-two-col">
       <div class="calendar-card" style="margin-bottom:0">
         <div class="calendar-title">📅 Kalender — <span style="color:var(--green-300)">${p.nama_lahan}</span></div>
         <div class="timeline-events">
@@ -245,7 +412,7 @@ function renderLahanDetail(p) {
             <div class="timeline-info">
               <div class="timeline-date">${formatDate(p.tgl_pupuk_1)}</div>
               <div class="timeline-title">Pemupukan Dasar ${p.hari_pupuk_1 >= 0 && p.hari_pupuk_1 <= 7 ? '🚨' : ''}</div>
-              <div class="timeline-desc">${p.pupuk_1.toLocaleString('id')} kg Urea (40%) · ${p.hari_pupuk_1 < 0 ? '✅ Selesai' : p.hari_pupuk_1 === 0 ? 'Hari ini!' : p.hari_pupuk_1 + ' hari lagi'}</div>
+              <div class="timeline-desc">${formatKarung(p.pupuk_1)} Urea (40%) · ${p.hari_pupuk_1 < 0 ? '✅ Selesai' : p.hari_pupuk_1 === 0 ? 'Hari ini!' : p.hari_pupuk_1 + ' hari lagi'}</div>
             </div>
           </div>
           <div class="timeline-event">
@@ -253,7 +420,7 @@ function renderLahanDetail(p) {
             <div class="timeline-info">
               <div class="timeline-date">${formatDate(p.tgl_pupuk_2)}</div>
               <div class="timeline-title">Pemupukan Susulan ${p.hari_pupuk_2 >= 0 && p.hari_pupuk_2 <= 7 ? '🚨' : ''}</div>
-              <div class="timeline-desc">${p.pupuk_2.toLocaleString('id')} kg Urea (60%) · ${p.hari_pupuk_2 < 0 ? '✅ Selesai' : p.hari_pupuk_2 === 0 ? 'Hari ini!' : p.hari_pupuk_2 + ' hari lagi'}</div>
+              <div class="timeline-desc">${formatKarung(p.pupuk_2)} Urea (60%) · ${p.hari_pupuk_2 < 0 ? '✅ Selesai' : p.hari_pupuk_2 === 0 ? 'Hari ini!' : p.hari_pupuk_2 + ' hari lagi'}</div>
             </div>
           </div>
           <div class="timeline-event">
@@ -268,10 +435,10 @@ function renderLahanDetail(p) {
       </div>
       <div class="form-card" style="margin-bottom:0">
         <div class="form-card-title">🧮 Formula Kalkulasi — ${p.nama_lahan}</div>
-        <div style="font-size:0.82rem;color:var(--text-secondary);line-height:2.2;font-family:monospace;background:var(--surface-card2);padding:16px;border-radius:var(--radius-md);">
+        <div style="font-size:0.82rem;color:var(--text-secondary);line-height:2.1;font-family:monospace;background:var(--surface-card2);padding:14px;border-radius:var(--radius-md);overflow-x:auto">
           <div><strong style="color:var(--green-300)">K_pupuk</strong> = L × D_varietas</div>
           <div style="color:var(--text-muted)">&nbsp;&nbsp;= ${p.luas_ha} Ha × ${p.varietas.kebutuhan_urea} kg/Ha</div>
-          <div>&nbsp;&nbsp;= <strong style="color:var(--gold-300)">${p.kebutuhan_pupuk} kg</strong></div>
+          <div>&nbsp;&nbsp;= <strong style="color:var(--gold-300)">${formatKarung(p.kebutuhan_pupuk)}</strong></div>
           <br/>
           <div><strong style="color:var(--green-300)">Y_est</strong> = (L × P_potensial) × (1 − ε)</div>
           <div style="color:var(--text-muted)">&nbsp;&nbsp;= (${p.luas_ha} × ${p.varietas.potensi_ha}) × (1 − ${p.epsilon_cuaca})</div>
@@ -279,7 +446,7 @@ function renderLahanDetail(p) {
           <br/>
           <div style="color:var(--text-muted)">ε_cuaca: <strong style="color:var(--red-400)">${p.risiko_iklim}%</strong></div>
         </div>
-        <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="detail-stat-grid">
           <div style="padding:12px;background:rgba(72,187,120,0.08);border:1px solid rgba(72,187,120,0.2);border-radius:var(--radius-md);text-align:center">
             <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase">Est. Pendapatan</div>
             <div style="font-family:var(--font-display);font-weight:700;font-size:1.1rem;color:var(--green-300)">Rp ${(p.estimasi_pendapatan/1e6).toFixed(2)}Jt</div>
@@ -290,10 +457,10 @@ function renderLahanDetail(p) {
           </div>
         </div>
         <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px">
-          <button class="btn-primary" style="width:100%;font-size:0.85rem;background:var(--green-500);color:#111;padding:10px" onclick="selesaikanSiklusTanam('${p.id_siklus}','${p.nama_lahan}')">🎉 Selesaikan Siklus (Panen Raya)</button>
+          <button class="btn-primary" style="width:100%;justify-content:center;font-size:0.88rem;padding:12px" onclick="selesaikanSiklusTanam('${p.id_siklus}','${p.nama_lahan}')">🎉 Selesaikan Siklus (Panen Raya)</button>
           <div style="display:flex;gap:8px">
-            <button class="btn-glass" style="flex:1;font-size:0.8rem" onclick="navigateTo('timeline')">🕐 Lihat Timeline</button>
-            <button class="btn-glass" style="font-size:0.8rem;color:var(--red-400);border-color:rgba(239,68,68,0.2)" onclick="hapusLahan('${p.id_lahan}','${p.nama_lahan}')">🗑️ Hapus Lahan</button>
+            <button class="btn-glass" style="flex:1;justify-content:center;font-size:0.82rem" onclick="navigateTo('timeline')">🕐 Lihat Timeline</button>
+            <button class="btn-glass" style="justify-content:center;font-size:0.82rem;color:var(--red-400);border-color:rgba(239,68,68,0.25)" onclick="hapusLahan('${p.id_lahan}','${p.nama_lahan}')">🗑️ Hapus</button>
           </div>
         </div>
       </div>
@@ -301,9 +468,9 @@ function renderLahanDetail(p) {
 
     <!-- ===== PANEL TOKO PUPUK TERDEKAT ===== -->
     <div class="form-card" style="animation:slide-in-up 0.4s ease both;animation-delay:0.15s">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
         <div class="form-card-title" style="margin-bottom:0">🏪 Toko Pupuk Terdekat</div>
-        <div style="display:flex;align-items:center;gap:8px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span style="font-size:0.75rem;color:var(--text-muted)">📍 ${p.kabupaten || p.kecamatan || 'Lokasi Anda'}</span>
           <span class="badge badge-green" style="font-size:0.68rem">🌿 Urea tersedia</span>
         </div>
@@ -311,8 +478,8 @@ function renderLahanDetail(p) {
       <div style="background:rgba(72,187,120,0.06);border:1px solid rgba(72,187,120,0.15);border-radius:var(--radius-md);padding:12px 14px;margin-bottom:16px;font-size:0.82rem;color:var(--text-secondary)">
         <strong style="color:var(--green-300)">Kebutuhan pupuk Anda:</strong>
         Varietas <strong>${p.varietas.nama_padi}</strong> · Luas <strong>${p.luas_ha} Ha</strong>
-        → Total <strong style="color:var(--gold-300)">${p.kebutuhan_pupuk.toLocaleString('id')} kg Urea</strong>
-        (Dasar ${p.pupuk_1.toLocaleString('id')} kg · Susulan ${p.pupuk_2.toLocaleString('id')} kg)
+        → Total <strong style="color:var(--gold-300)">${formatKarung(p.kebutuhan_pupuk)} Urea</strong>
+        (Dasar ${formatKarung(p.pupuk_1)} · Susulan ${formatKarung(p.pupuk_2)})
       </div>
       <!-- Peta Toko Pupuk Terdekat -->
       <div id="lahan-toko-map-${p.id_lahan}" style="height:220px;width:100%;border-radius:var(--radius-md);border:1px solid var(--surface-border);margin-bottom:16px;z-index:1;position:relative"></div>
@@ -353,6 +520,14 @@ const ROLE_CONFIG = {
       { id:'rab',       icon:'💰', label:'RAB & Estimasi Panen'},
       { id:'toko_peta', icon:'🏪', label:'Peta Toko Pupuk'    },
       { id:'histori',   icon:'📋', label:'Histori Lahan'      },
+      { id:'menu',      icon:'☰',  label:'Menu & Akun'        },
+    ],
+    mobileTabs: [
+      { id:'dashboard', icon:'🏠', label:'Beranda' },
+      { id:'input',     icon:'➕', label:'Lahan', primary: true },
+      { id:'timeline',  icon:'🕐', label:'Timeline' },
+      { id:'toko_peta', icon:'🏪', label:'Toko' },
+      { id:'menu',      icon:'☰',  label:'Lainnya' },
     ],
     defaultView: 'dashboard',
   },
@@ -431,6 +606,7 @@ async function doLogin() {
     hideAuthModal();
     document.getElementById('landing-page').classList.remove('active');
     document.getElementById('app-container').classList.add('active');
+    updateRoleShellClass();
     initSidebar();
     navigateTo(ROLE_CONFIG[currentRole].defaultView);
   } catch(err) {
@@ -466,6 +642,7 @@ async function doRegister() {
     hideAuthModal();
     document.getElementById('landing-page').classList.remove('active');
     document.getElementById('app-container').classList.add('active');
+    updateRoleShellClass();
     initSidebar();
     navigateTo('dashboard');
   } catch(err) {
@@ -484,8 +661,12 @@ function doLogout() {
 // =============================================
 // SECTION 10: NAVIGATION
 // =============================================
+function updateRoleShellClass() {
+  document.body.classList.toggle('petani-mobile-shell', currentRole === 'petani');
+}
+
 function showLanding() {
-  document.body.classList.remove('mobile-simulator-active');
+  document.body.classList.remove('mobile-simulator-active', 'petani-mobile-shell');
   const simToggle = document.querySelector('.mobile-simulator-toggle-container');
   if (simToggle) simToggle.style.display = 'none';
 
@@ -497,21 +678,25 @@ function showLanding() {
   if (leafletMap) { leafletMap.remove(); leafletMap = null; }
 }
 
-function showApp(role) {
+function showApp(role, initialView = null) {
   if (!currentUser || !currentUser.role || !ROLE_CONFIG[currentUser.role]) {
     clearUser();
     showAuthModal(role);
     return;
   }
   currentRole = currentUser.role; // always use the actual user's role
+  updateRoleShellClass();
 
   const simToggle = document.querySelector('.mobile-simulator-toggle-container');
-  if (simToggle) simToggle.style.display = 'block';
+  if (simToggle) simToggle.style.display = currentRole === 'petani' ? 'none' : 'block';
 
   document.getElementById('landing-page').classList.remove('active');
   document.getElementById('app-container').classList.add('active');
   initSidebar();
-  navigateTo(ROLE_CONFIG[currentRole].defaultView);
+  const targetView = initialView && VIEW_RENDERERS[currentRole]?.[initialView]
+    ? initialView
+    : ROLE_CONFIG[currentRole].defaultView;
+  navigateTo(targetView);
 }
 
 function switchRole(role) {
@@ -523,6 +708,7 @@ function switchRole(role) {
     return;
   }
   currentRole = role;
+  updateRoleShellClass();
   initSidebar();
   navigateTo(ROLE_CONFIG[currentRole].defaultView);
   if (leafletMap) { leafletMap.remove(); leafletMap = null; }
@@ -579,21 +765,62 @@ function initSidebar() {
       <span>${item.label}</span>
     </button>`).join('');
 
-  // Render bottom navigation for mobile simulation/native views
+  // Render bottom navigation for mobile / Petani app shell
   const mNav = document.getElementById('mobile-bottom-nav');
   if (mNav) {
-    mNav.innerHTML = cfg.nav.map(item => {
-      const labelWord = item.label.split(' ')[0]; // keep labels short for phone
+    const mobileTabs = cfg.mobileTabs || cfg.nav;
+    mNav.innerHTML = mobileTabs.map(item => {
+      const labelWord = item.label.split(' ')[0];
+      const primaryCls = item.primary ? ' mobile-nav-item-primary' : '';
       return `
-        <button class="mobile-nav-item" id="mnav-${item.id}" onclick="navigateTo('${item.id}')">
-          <span class="mobile-nav-icon">${item.icon}</span>
+        <button class="mobile-nav-item${primaryCls}" id="mnav-${item.id}" onclick="navigateTo('${item.id}')">
+          <span class="mobile-nav-icon" aria-hidden="true">${item.icon}</span>
           <span class="mobile-nav-label">${labelWord}</span>
         </button>`;
     }).join('');
   }
+  updateMobileTopBar(ROLE_CONFIG[currentRole].defaultView);
 }
 
+const PETANI_SUBPAGES = new Set(['kalender', 'rab', 'histori']);
+
+function updateMobileTopBar(viewId) {
+  const titleEl = document.getElementById('mobile-bar-title');
+  const subEl = document.getElementById('mobile-bar-subtitle');
+  const backBtn = document.getElementById('mobile-back-btn');
+  const cfg = ROLE_CONFIG[currentRole];
+  const navItem = (cfg?.mobileTabs || []).find(t => t.id === viewId) || (cfg?.nav || []).find(n => n.id === viewId);
+
+  if (titleEl) {
+    titleEl.textContent = navItem ? `${navItem.icon} ${navItem.label}` : '🌾 AgriSync';
+  }
+  if (subEl) {
+    const loc = currentUser?.kabupaten || currentUser?.kecamatan || '';
+    subEl.textContent = currentUser
+      ? `${currentUser.nama}${loc ? ' · ' + loc : ''}`
+      : 'Aplikasi Petani';
+  }
+  if (backBtn) {
+    backBtn.hidden = !(currentRole === 'petani' && PETANI_SUBPAGES.has(viewId));
+  }
+}
+
+function navigateBackMobile() {
+  navigateTo('menu');
+}
+
+function openAccountFromTopBar() {
+  if (currentRole === 'petani') {
+    navigateTo('menu');
+  } else if (confirm('Keluar / ganti akun saat ini?')) {
+    doLogout();
+  }
+}
+
+let _navSeq = 0;
+
 async function navigateTo(viewId) {
+  const seq = ++_navSeq;
   stopRealtimeClock();
   window._prevView = viewId;
   currentView = viewId;
@@ -602,21 +829,28 @@ async function navigateTo(viewId) {
   document.getElementById(`nav-${viewId}`)?.classList.add('active');
 
   document.querySelectorAll('.mobile-nav-item').forEach(b => b.classList.remove('active'));
-  document.getElementById(`mnav-${viewId}`)?.classList.add('active');
+  const activeTabId = currentRole === 'petani' && PETANI_SUBPAGES.has(viewId) ? 'menu' : viewId;
+  document.getElementById(`mnav-${activeTabId}`)?.classList.add('active');
+  updateMobileTopBar(viewId);
 
   const main = document.getElementById('app-main');
   main.innerHTML = renderLoading();
+  main.scrollTop = 0;
+  window.scrollTo({ top: 0, behavior: 'instant' });
 
   try {
     const renderer = VIEW_RENDERERS[currentRole]?.[viewId];
     if (renderer) {
       const html = await renderer();
+      if (seq !== _navSeq) return;
       main.innerHTML = html;
       VIEW_HOOKS[currentRole]?.[viewId]?.();
     } else {
+      if (seq !== _navSeq) return;
       main.innerHTML = `<div class="app-content"><p style="color:var(--text-muted)">Halaman ini sedang dikembangkan...</p></div>`;
     }
   } catch(err) {
+    if (seq !== _navSeq) return;
     main.innerHTML = renderError(err.message);
   }
 }
@@ -651,8 +885,14 @@ function selectLahan(lahanId) {
         }
       }).catch(err => console.error('Gagal memuat varietas:', err));
     } else {
-      // Muat toko pupuk terdekat setelah panel render
-      setTimeout(() => loadTokoTerdekat(p), 100);
+      // Muat toko pupuk terdekat & cuaca sawah setelah panel render
+      setTimeout(() => {
+        loadTokoTerdekat(p);
+        loadLahanWeather(p);
+      }, 100);
+    }
+    if (p.status === 'kosong') {
+      setTimeout(() => loadLahanWeather(p), 100);
     }
     panel.style.animation = 'slide-in-up 0.35s ease both';
   }
@@ -683,7 +923,7 @@ async function loadTokoTerdekat(p) {
       map = L.map(mapEl).setView([lat, lng], 11);
       mapEl._leaflet_map = map;
 
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      L.tileLayer(getMapTileUrl(), {
         attribution: '© OpenStreetMap © CARTO',
         subdomains: 'abcd',
         maxZoom: 20
@@ -721,14 +961,14 @@ async function loadTokoTerdekat(p) {
       return;
     }
 
-    // Susun pesan WhatsApp otomatis
+    // Susun pesan WhatsApp otomatis (dengan satuan kg & karung 50kg)
     const waMsg = toko => {
       const txt = `Halo ${toko.nama_toko}, saya ingin memesan pupuk Urea untuk lahan padi saya:\n\n` +
         `• Varietas: ${p.varietas.nama_padi}\n` +
         `• Luas: ${p.luas_ha} Ha\n` +
-        `• Kebutuhan total: ${p.kebutuhan_pupuk.toLocaleString('id')} kg Urea\n` +
-        `  - Pemupukan Dasar (H+14): ${p.pupuk_1.toLocaleString('id')} kg\n` +
-        `  - Pemupukan Susulan (H+40): ${p.pupuk_2.toLocaleString('id')} kg\n\n` +
+        `• Kebutuhan total: ${formatKarung(p.kebutuhan_pupuk)} Urea\n` +
+        `  - Pemupukan Dasar (H+14): ${formatKarung(p.pupuk_1)}\n` +
+        `  - Pemupukan Susulan (H+40): ${formatKarung(p.pupuk_2)}\n\n` +
         `Apakah stok Urea tersedia? Terima kasih.`;
       return `https://wa.me/${toko.no_hp.replace(/\D/g,'')}?text=${encodeURIComponent(txt)}`;
     };
@@ -826,12 +1066,12 @@ async function loadTokoTerdekat(p) {
         L.marker([parseFloat(t.lat), parseFloat(t.lng)], { icon: storeIcon })
           .addTo(map)
           .bindPopup(`<div style="font-family:'Inter',sans-serif;font-size:0.8rem;min-width:180px">
-            <strong style="color:#e2e8f0">${t.nama_toko}</strong><br>
-            <span style="color:#64748b;font-size:0.75rem">📍 ${t.kecamatan || ''}</span><br>
+            <strong style="color:var(--text-primary)">${t.nama_toko}</strong><br>
+            <span style="color:var(--text-muted);font-size:0.75rem">📍 ${t.kecamatan || ''}</span><br>
             Stok Urea: <strong style="color:${color}">${t.stok_urea_kg.toLocaleString('id')} kg</strong><br>
             Stok NPK: <strong>${(t.stok_npk_kg||0).toLocaleString('id')} kg</strong><br>
             <span style="font-weight:600;color:${color}">${stokCukup ? '✅ Stok Cukup' : stokTerbatas ? '⚠️ Terbatas' : '❌ Habis'}</span>
-            ${waUrl ? `<a href="${waUrl}" target="_blank" style="display:block;text-align:center;margin-top:6px;padding:4px;background:rgba(37,211,102,0.15);border:1px solid rgba(37,211,102,0.3);color:#25d366;border-radius:4px;text-decoration:none;font-size:0.75rem;font-weight:600">💬 WA Pesan</a>` : ''}
+            ${waUrl ? `<a href="${waUrl}" target="_blank" style="display:block;text-align:center;margin-top:6px;padding:6px;background:rgba(37,211,102,0.15);border:1px solid rgba(37,211,102,0.3);color:#25d366;border-radius:4px;text-decoration:none;font-size:0.75rem;font-weight:600">💬 WA Pesan</a>` : ''}
           </div>`);
       });
     }
@@ -858,6 +1098,233 @@ async function hapusLahan(lahanId, namaLahan) {
 
 
 // =============================================
+// SECTION 11B: PETANI-FIRST HELPERS (TASK, CUACA, SATUAN)
+// =============================================
+const AREA_UNITS = {
+  ha:   { label: 'Hektar (Ha)',   short: 'Ha',   toHa: 1,      presets: [0.25, 0.5, 1, 2],       defaultVal: 1 },
+  m2:   { label: 'Meter² (m²)',   short: 'm²',   toHa: 0.0001, presets: [1000, 2500, 5000, 10000], defaultVal: 2500 },
+  ubin: { label: 'Ubin / Bata',   short: 'ubin', toHa: 0.0014, presets: [50, 100, 200, 500],   defaultVal: 100 },
+  bahu: { label: 'Bahu',          short: 'bahu', toHa: 0.7096, presets: [0.5, 1, 2, 3],        defaultVal: 1 },
+};
+
+let _cachedVarietasList = [];
+
+function getConvertedLuasHa() {
+  const unitKey = document.getElementById('input-area-unit')?.value || 'ha';
+  const rawVal  = parseFloat(document.getElementById('input-area-val')?.value || '0');
+  const unit    = AREA_UNITS[unitKey] || AREA_UNITS.ha;
+  if (!rawVal || isNaN(rawVal) || rawVal <= 0) return 0;
+  return parseFloat((rawVal * unit.toHa).toFixed(4));
+}
+
+function setAreaUnit(unitKey) {
+  const unit = AREA_UNITS[unitKey] || AREA_UNITS.ha;
+  const valEl = document.getElementById('input-area-val');
+  if (valEl) valEl.value = unit.defaultVal;
+  const presetBox = document.getElementById('unit-preset-row');
+  if (presetBox) {
+    presetBox.innerHTML = unit.presets.map(v =>
+      `<button type="button" class="unit-chip" onclick="setAreaPreset(${v})">${v.toLocaleString('id-ID')} ${unit.short}</button>`
+    ).join('');
+  }
+  updateInputAreaPreview();
+}
+
+function setAreaPreset(val) {
+  const valEl = document.getElementById('input-area-val');
+  if (valEl) valEl.value = val;
+  updateInputAreaPreview();
+}
+
+function toggleMulaiTanamFields() {
+  const checked = Boolean(document.getElementById('toggle-mulai-tanam')?.checked);
+  const fields = document.getElementById('mulai-tanam-fields');
+  if (fields) fields.style.display = checked ? 'block' : 'none';
+  updateInputAreaPreview();
+}
+
+function updateInputAreaPreview() {
+  const luasHa = getConvertedLuasHa();
+  const unitKey = document.getElementById('input-area-unit')?.value || 'ha';
+  const rawVal  = parseFloat(document.getElementById('input-area-val')?.value || '0');
+  const unit    = AREA_UNITS[unitKey] || AREA_UNITS.ha;
+
+  const hiddenLuas = document.getElementById('input-luas');
+  if (hiddenLuas) hiddenLuas.value = luasHa > 0 ? luasHa : '';
+
+  const readout = document.getElementById('area-convert-readout');
+  if (readout) {
+    if (luasHa <= 0) {
+      readout.innerHTML = '⚠️ Masukkan angka luas lebih dari 0.';
+    } else if (unitKey === 'ha') {
+      readout.innerHTML = `Luas tersimpan: <strong>${luasHa.toFixed(2)} Ha</strong> (${Math.round(luasHa * 10000).toLocaleString('id-ID')} m²)`;
+    } else {
+      readout.innerHTML = `<strong>${rawVal.toLocaleString('id-ID')} ${unit.short}</strong> = <strong style="color:var(--green-300)">${luasHa.toFixed(2)} Ha</strong> (${Math.round(luasHa * 10000).toLocaleString('id-ID')} m²)`;
+    }
+  }
+
+  const previewBox = document.getElementById('input-live-preview');
+  if (!previewBox) return;
+  const mulaiTanam = Boolean(document.getElementById('toggle-mulai-tanam')?.checked);
+  if (!mulaiTanam || luasHa <= 0) {
+    previewBox.style.display = 'none';
+    return;
+  }
+
+  const varId = document.getElementById('input-varietas')?.value;
+  const v = _cachedVarietasList.find(x => x.id_varietas === varId);
+  const tglVal = document.getElementById('input-tanam')?.value;
+  if (!v || !tglVal) {
+    previewBox.style.display = 'none';
+    return;
+  }
+
+  const tglTanam = new Date(tglVal);
+  const tglPanen = new Date(tglTanam); tglPanen.setDate(tglPanen.getDate() + v.umur_panen);
+  const tglP1    = new Date(tglTanam); tglP1.setDate(tglP1.getDate() + 14);
+  const tglP2    = new Date(tglTanam); tglP2.setDate(tglP2.getDate() + 40);
+  const totalUrea = Math.round(luasHa * v.kebutuhan_urea);
+  const p1 = Math.round(totalUrea * 0.4);
+  const p2 = Math.round(totalUrea * 0.6);
+  const tonase = (luasHa * parseFloat(v.potensi_ha) * 0.94).toFixed(2);
+
+  previewBox.style.display = 'block';
+  previewBox.innerHTML = `
+    <div style="font-size:0.82rem;font-weight:700;color:var(--green-300)">🧮 Perkiraan Otomatis Sawah Ini</div>
+    <div class="live-preview-grid">
+      <div><span style="color:var(--text-muted)">Total Urea:</span><br><strong>${formatKarung(totalUrea)}</strong></div>
+      <div><span style="color:var(--text-muted)">Est. Panen:</span><br><strong>${tonase} ton</strong> (${formatDate(tglPanen)})</div>
+      <div><span style="color:var(--text-muted)">Pupuk Dasar (+14h):</span><br><strong>${formatKarung(p1)}</strong> · ${formatDate(tglP1)}</div>
+      <div><span style="color:var(--text-muted)">Pupuk Susulan (+40h):</span><br><strong>${formatKarung(p2)}</strong> · ${formatDate(tglP2)}</div>
+    </div>`;
+}
+
+async function syncTimelineChecksForLands(lahanList) {
+  const activeLands = lahanList.filter(l => l.status !== 'kosong' && l.id_siklus);
+  await Promise.all(activeLands.map(async l => {
+    try {
+      const dbChecks = await apiGet(`/timeline-checks/${l.id_siklus}`);
+      Object.keys(dbChecks).forEach(k => {
+        localStorage.setItem(`tl_${l.id_siklus}_${k}`, String(dbChecks[k]));
+      });
+    } catch {}
+  }));
+}
+
+function getNearestFarmerTask(lahanList) {
+  const candidates = [];
+  lahanList.filter(l => l.status !== 'kosong' && l.id_siklus).forEach(lahan => {
+    const events = generateTimelineEvents(lahan);
+    events.forEach(ev => {
+      if (!ev.checkable) return;
+      if (isTimelineChecked(lahan.id_siklus, ev.key)) return;
+      const hari = hariSampai(ev.date);
+      candidates.push({ lahan, ev, hari });
+    });
+  });
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => a.hari - b.hari);
+  return candidates[0];
+}
+
+function completeHeroTask(siklusId, eventKey) {
+  setTimelineChecked(siklusId, eventKey, true);
+  navigateTo('dashboard');
+}
+
+function describeWeatherCode(code) {
+  if (code === 0) return { icon: '☀️', text: 'Cerah' };
+  if (code <= 3) return { icon: '⛅', text: 'Berawan' };
+  if (code <= 48) return { icon: '🌫️', text: 'Berkabut' };
+  if (code <= 67) return { icon: '🌧️', text: 'Hujan' };
+  if (code <= 77) return { icon: '🌨️', text: 'Hujan Dingin' };
+  if (code <= 82) return { icon: '🌦️', text: 'Hujan Lokal' };
+  return { icon: '⛈️', text: 'Hujan Petir' };
+}
+
+async function loadLahanWeather(lahan) {
+  const card = document.getElementById('weather-sawah-card');
+  if (!card || !lahan) return;
+
+  const lat = parseFloat(lahan.lat) || -6.9175;
+  const lng = parseFloat(lahan.lng) || 107.6191;
+  const cacheKey = `agrisync_weather_${lat.toFixed(2)}_${lng.toFixed(2)}`;
+
+  let data = null;
+  try {
+    const cachedRaw = localStorage.getItem(cacheKey);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (Date.now() - cached.savedAt < 30 * 60 * 1000) {
+        data = cached.data;
+      }
+    }
+  } catch {}
+
+  if (!data) {
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FJakarta&forecast_days=3`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Weather API error');
+      data = await res.json();
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data }));
+      } catch {}
+    } catch {
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <div style="font-weight:700;font-size:0.9rem">🌦️ Cuaca Sawah — ${lahan.nama_lahan}</div>
+            <div style="font-size:0.8rem;color:var(--text-muted)">Prakiraan cuaca belum tersedia saat offline.</div>
+          </div>
+          <span style="font-size:1.4rem" aria-hidden="true">📡</span>
+        </div>`;
+      return;
+    }
+  }
+
+  const cur = data.current || {};
+  const daily = data.daily || {};
+  const curDesc = describeWeatherCode(cur.weather_code ?? 1);
+  const rainToday = (daily.precipitation_probability_max || [0])[0] ?? 0;
+  const rainHigh = rainToday >= 60;
+
+  const advice = rainHigh
+    ? `⚠️ Peluang hujan ${rainToday}% hari ini. Sebaiknya tunda tabur Urea atau penyemprotan agar pupuk tidak hanyut.`
+    : `✅ Cuaca mendukung (${rainToday}% peluang hujan). Aman untuk kontrol air, pemupukan, atau cek hama.`;
+
+  const daysHtml = (daily.time || []).slice(0, 3).map((isoDate, i) => {
+    const d = new Date(isoDate);
+    const label = i === 0 ? 'Hari Ini' : i === 1 ? 'Besok' : d.toLocaleDateString('id-ID', { weekday: 'short' });
+    const desc = describeWeatherCode((daily.weather_code || [])[i] ?? 1);
+    const tMax = Math.round((daily.temperature_2m_max || [30])[i] ?? 30);
+    const tMin = Math.round((daily.temperature_2m_min || [23])[i] ?? 23);
+    const rain = (daily.precipitation_probability_max || [0])[i] ?? 0;
+    return `
+      <div class="weather-day-pill">
+        <div class="weather-day-name">${label}</div>
+        <div class="weather-day-icon" aria-hidden="true">${desc.icon}</div>
+        <div class="weather-day-temp">${tMax}° / ${tMin}°</div>
+        <div class="weather-day-rain">💧 ${rain}%</div>
+      </div>`;
+  }).join('');
+
+  card.innerHTML = `
+    <div class="weather-header">
+      <div>
+        <div style="font-family:var(--font-display);font-weight:700;font-size:0.95rem">🌦️ Cuaca Sawah — ${lahan.nama_lahan}</div>
+        <div style="font-size:0.76rem;color:var(--text-muted)">📍 ${lahan.kecamatan || lahan.kabupaten || 'Lokasi GPS'} · ${curDesc.text}</div>
+      </div>
+      <div class="weather-current">
+        <div class="weather-temp">${curDesc.icon} ${Math.round(cur.temperature_2m ?? 28)}°C</div>
+        <div class="weather-sub">Lembap ${Math.round(cur.relative_humidity_2m ?? 75)}%</div>
+      </div>
+    </div>
+    <div class="weather-forecast-grid">${daysHtml}</div>
+    <div class="weather-advice ${rainHigh ? 'rain-alert' : ''}">${advice}</div>`;
+}
+
+// =============================================
 // SECTION 12: VIEW RENDERERS
 // =============================================
 const VIEW_RENDERERS = {
@@ -879,61 +1346,111 @@ const VIEW_RENDERERS = {
           </div>` +
           renderEmpty(
             'Lahan Anda belum terdaftar',
-            'Tambahkan lahan pertama Anda untuk mendapatkan proyeksi pupuk, jadwal tanam, dan estimasi panen secara otomatis.',
-            '+ Tambah Lahan Pertama',
+            'Tambahkan lahan pertama Anda untuk mendapatkan proyeksi pupuk, cuaca sawah, jadwal tanam, dan estimasi panen otomatis.',
+            '➕ Tambah Lahan Pertama',
             "navigateTo('input')"
           );
       }
+
+      await syncTimelineChecksForLands(lahanList);
 
       const totalLuas       = lahanList.reduce((s, p) => s + (p.luas_ha || 0), 0);
       const totalTonase     = lahanList.reduce((s, p) => s + (p.tonase_est || 0), 0);
       const totalPupuk      = lahanList.reduce((s, p) => s + (p.kebutuhan_pupuk || 0), 0);
       const totalPendapatan = lahanList.reduce((s, p) => s + (p.estimasi_pendapatan || 0), 0);
 
-      const nearestPupuk = lahanList
-        .flatMap(p => [
-          { label: `${p.nama_lahan} – Pupuk Dasar`,   hari: p.hari_pupuk_1 },
-          { label: `${p.nama_lahan} – Pupuk Susulan`, hari: p.hari_pupuk_2 },
-        ])
-        .filter(e => e.hari >= 0 && e.hari <= 14)
-        .sort((a, b) => a.hari - b.hari)[0];
+      const heroTask = getNearestFarmerTask(lahanList);
 
       if (!selectedLahanId || !lahanList.find(p => p.id_lahan === selectedLahanId)) {
         selectedLahanId = lahanList[0].id_lahan;
       }
       const sel = lahanList.find(p => p.id_lahan === selectedLahanId) || lahanList[0];
 
+      let heroTaskHtml = '';
+      if (heroTask) {
+        const { lahan, ev, hari } = heroTask;
+        const isOverdue = hari < 0;
+        const isToday = hari === 0;
+        const isUrgent = hari <= 7;
+        const cardTone = (isOverdue || isToday || isUrgent) ? (isToday || isOverdue ? 'urgent' : 'warning') : 'ok';
+        const pillText = isOverdue
+          ? `⚠️ Terlewat ${Math.abs(hari)} hari`
+          : isToday
+            ? '🔥 Jadwal Hari Ini'
+            : `📅 ${hari} hari lagi (${formatDate(ev.date)})`;
+        const doseLine = ev.key === 'pupuk_dasar'
+          ? ` · Dosis: <strong>${formatKarung(lahan.pupuk_1)}</strong> Urea`
+          : ev.key === 'pupuk_susulan'
+            ? ` · Dosis: <strong>${formatKarung(lahan.pupuk_2)}</strong> Urea`
+            : '';
+
+        const primaryBtn = hari <= 0
+          ? `<button class="btn-primary" onclick="completeHeroTask('${lahan.id_siklus}','${ev.key}')">✅ Tandai Selesai</button>`
+          : ev.type === 'fertilizer'
+            ? `<button class="btn-primary" onclick="navigateTo('toko_peta')">🏪 Pesan Pupuk</button>`
+            : `<button class="btn-primary" onclick="selectedTimelineLahanId='${lahan.id_lahan}';navigateTo('timeline')">🕐 Buka Timeline</button>`;
+
+        heroTaskHtml = `
+          <div class="task-hero-card ${cardTone}">
+            <div class="task-hero-top">
+              <span class="task-hero-pill">${pillText}</span>
+              <span style="font-size:0.75rem;color:var(--text-muted)">🌾 ${lahan.nama_lahan}</span>
+            </div>
+            <div class="task-hero-title">${ev.icon} ${ev.label}</div>
+            <div class="task-hero-meta">${ev.desc}${doseLine}</div>
+            <div class="task-hero-actions">
+              ${primaryBtn}
+              <button class="btn-glass" onclick="selectedTimelineLahanId='${lahan.id_lahan}';navigateTo('timeline')">📋 Detail Jadwal</button>
+            </div>
+          </div>`;
+      } else {
+        heroTaskHtml = `
+          <div class="task-hero-card ok">
+            <div class="task-hero-top">
+              <span class="task-hero-pill">🌱 Lahan Siap Tanam</span>
+              <span style="font-size:0.75rem;color:var(--text-muted)">${lahanList.length} lahan</span>
+            </div>
+            <div class="task-hero-title">Pilih atau mulai siklus tanam sawah Anda</div>
+            <div class="task-hero-meta">Tambahkan lahan baru atau pilih lahan kosong di bawah untuk mulai tanam.</div>
+            <div class="task-hero-actions">
+              <button class="btn-primary" onclick="navigateTo('input')">➕ Tambah Lahan</button>
+              <button class="btn-glass" onclick="navigateTo('toko_peta')">🏪 Cek Toko Pupuk</button>
+            </div>
+          </div>`;
+      }
+
       return `
         <div class="app-header">
           <div class="app-header-left">
-            <h1>Selamat Datang, ${currentUser.nama} 👋</h1>
-            <p>${lahanList.length} lahan aktif · Total ${totalLuas.toFixed(2)} Ha · ${currentUser.kabupaten || '-'}</p>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <span class="badge badge-green">🟢 ${lahanList.length} Lahan</span>
-            <button class="btn-primary" style="padding:8px 16px;font-size:0.8rem" onclick="navigateTo('input')">+ Tambah Lahan</button>
+            <h1>Halo, ${currentUser.nama} 👋</h1>
+            <p>${lahanList.length} lahan · Total ${totalLuas.toFixed(2)} Ha · ${currentUser.kabupaten || '-'}</p>
           </div>
         </div>
         <div class="app-content">
-          ${nearestPupuk ? `
-          <div class="alert-banner warning">
-            <span class="alert-icon">⚠️</span>
-            <div class="alert-text">
-              <strong>Jadwal Pupuk Mendekat!</strong>
-              <em>${nearestPupuk.label}</em> — ${nearestPupuk.hari === 0 ? 'hari ini' : `dalam ${nearestPupuk.hari} hari`}. Pastikan stok urea tersedia.
-            </div>
-          </div>` : ''}
-          <div class="kpi-grid" style="margin-bottom:28px">
-            <div class="kpi-card"><span class="kpi-icon">🌾</span><div class="kpi-value">${lahanList.length}</div><div class="kpi-label">Jumlah Lahan Aktif</div><div class="kpi-change up">${totalLuas.toFixed(2)} Ha total</div></div>
-            <div class="kpi-card"><span class="kpi-icon">📦</span><div class="kpi-value">${totalTonase.toFixed(1)}</div><div class="kpi-label">Total Proyeksi Panen (Ton)</div><div class="kpi-change up">Semua lahan</div></div>
-            <div class="kpi-card"><span class="kpi-icon">🧪</span><div class="kpi-value">${(totalPupuk/1000).toFixed(2)}</div><div class="kpi-label">Total Kebutuhan Pupuk (Ton)</div><div class="kpi-change warn">Urea</div></div>
-            <div class="kpi-card"><span class="kpi-icon">💰</span><div class="kpi-value">Rp ${(totalPendapatan/1e6).toFixed(1)}Jt</div><div class="kpi-label">Total Estimasi Pendapatan</div><div class="kpi-change up">Gabah kering</div></div>
+          ${heroTaskHtml}
+
+          <div class="quick-chips-row">
+            <button type="button" class="quick-chip-btn" onclick="navigateTo('kalender')">📅 Kalender</button>
+            <button type="button" class="quick-chip-btn" onclick="navigateTo('rab')">💰 RAB &amp; Laba</button>
+            <button type="button" class="quick-chip-btn" onclick="navigateTo('histori')">📋 Histori</button>
+            <button type="button" class="quick-chip-btn" onclick="navigateTo('toko_peta')">🏪 Toko Pupuk</button>
           </div>
-          <div style="margin-bottom:8px">
-            <div style="font-family:var(--font-display);font-size:1rem;font-weight:600;margin-bottom:4px">🗂️ Pilih Lahan untuk Melihat Detail</div>
-            <div style="font-size:0.8rem;color:var(--text-muted)">Klik kartu lahan untuk melihat kalender, formula, dan jadwal pupuk.</div>
+
+          <div id="weather-sawah-card" class="weather-sawah-card">
+            <div style="font-size:0.84rem;color:var(--text-muted)">🌦️ Memuat prakiraan cuaca sawah (${sel.nama_lahan})...</div>
           </div>
-          <div class="lahan-card-grid" id="lahan-card-grid" style="margin-bottom:28px">
+
+          <div class="kpi-grid" style="margin-bottom:20px">
+            <div class="kpi-card"><span class="kpi-icon">🌾</span><div class="kpi-value">${lahanList.length}</div><div class="kpi-label">Jumlah Lahan</div><div class="kpi-change up">${totalLuas.toFixed(2)} Ha total</div></div>
+            <div class="kpi-card"><span class="kpi-icon">📦</span><div class="kpi-value">${totalTonase.toFixed(1)}t</div><div class="kpi-label">Proyeksi Panen</div><div class="kpi-change up">Estimasi GKG</div></div>
+            <div class="kpi-card"><span class="kpi-icon">🧪</span><div class="kpi-value">${formatKarungShort(totalPupuk)}</div><div class="kpi-label">Kebutuhan Urea</div><div class="kpi-change warn">${totalPupuk.toLocaleString('id-ID')} kg</div></div>
+            <div class="kpi-card"><span class="kpi-icon">💰</span><div class="kpi-value">Rp ${(totalPendapatan/1e6).toFixed(1)}Jt</div><div class="kpi-label">Est. Pendapatan</div><div class="kpi-change up">Gabah kering</div></div>
+          </div>
+          <div style="margin-bottom:10px">
+            <div style="font-family:var(--font-display);font-size:1rem;font-weight:700;margin-bottom:2px">🗂️ Lahan Saya</div>
+            <div style="font-size:0.78rem;color:var(--text-muted)">Ketuk kartu lahan untuk melihat kalender, cuaca sawah, dan toko pupuk terdekat.</div>
+          </div>
+          <div class="lahan-card-grid" id="lahan-card-grid" style="margin-bottom:20px">
             ${lahanList.map(p => renderLahanCard(p, p.id_lahan === sel.id_lahan)).join('')}
           </div>
           <div id="lahan-detail-panel">${renderLahanDetail(sel)}</div>
@@ -941,56 +1458,92 @@ const VIEW_RENDERERS = {
     },
 
     input: async () => {
+      const todayStr = new Date().toISOString().split('T')[0];
       return `
         <div class="app-header">
           <div class="app-header-left">
-            <h1>📍 Input Lahan Baru</h1>
-            <p>Daftarkan lahan baru fisik — cukup tentukan titik GPS dan luas sawah</p>
+            <h1>➕ Tambah Lahan Sawah</h1>
+            <p>Cukup 1 langkah: deteksi GPS, isi luas (Ha / m² / ubin / bahu), dan langsung tanam</p>
           </div>
         </div>
         <div class="app-content">
-          <div class="alert-banner info">
-            <span class="alert-icon">💡</span>
-            <div class="alert-text"><strong>Cara Mudah Input</strong> Klik peta atau tekan "Deteksi GPS" untuk mengisi koordinat otomatis. Wilayah (Kecamatan/Kabupaten/Provinsi) akan terisi melalui Reverse Geocoding.</div>
-          </div>
           <div class="form-card">
-            <div class="form-card-title">🌱 Data Lahan Baru</div>
+            <button type="button" class="btn-primary gps-hero-btn" id="btn-gps" onclick="simulateGPS()">📍 Deteksi Lokasi GPS Saya Sekarang</button>
+
             <div class="form-grid">
               <div class="form-group">
                 <label class="form-label" for="input-nama-lahan">Nama Lahan</label>
                 <input type="text" class="form-input" id="input-nama-lahan" placeholder="mis. Sawah Blok A" value="Sawah Baru" />
               </div>
+
               <div class="form-group">
-                <label class="form-label" for="input-luas">Luas Lahan (Hektar)</label>
-                <input type="number" class="form-input" id="input-luas" placeholder="1.5" step="0.25" min="0.1" value="1.5" />
+                <label class="form-label" for="input-area-val">Luas Sawah &amp; Satuan Lokal</label>
+                <div class="area-input-row">
+                  <input type="number" class="form-input" id="input-area-val" inputmode="decimal" step="any" min="0.01" value="1" oninput="updateInputAreaPreview()" />
+                  <select class="form-select" id="input-area-unit" onchange="setAreaUnit(this.value)">
+                    <option value="ha">Hektar (Ha)</option>
+                    <option value="m2">Meter² (m²)</option>
+                    <option value="ubin">Ubin / Bata</option>
+                    <option value="bahu">Bahu</option>
+                  </select>
+                </div>
+                <input type="hidden" id="input-luas" value="1" />
+                <div class="unit-preset-row" id="unit-preset-row">
+                  <button type="button" class="unit-chip" onclick="setAreaPreset(0.25)">0,25 Ha</button>
+                  <button type="button" class="unit-chip" onclick="setAreaPreset(0.5)">0,5 Ha</button>
+                  <button type="button" class="unit-chip" onclick="setAreaPreset(1)">1 Ha</button>
+                  <button type="button" class="unit-chip" onclick="setAreaPreset(2)">2 Ha</button>
+                </div>
+                <div class="area-convert-readout" id="area-convert-readout">
+                  Luas tersimpan: <strong>1.00 Ha</strong> (10.000 m²)
+                </div>
               </div>
+
               <div class="form-group">
                 <label class="form-label" for="input-kecamatan">Kecamatan</label>
-                <input type="text" class="form-input" id="input-kecamatan" placeholder="Kecamatan lahan" value="${currentUser.kecamatan || ''}" />
+                <input type="text" class="form-input" id="input-kecamatan" placeholder="Terisi otomatis dari GPS" value="${currentUser.kecamatan || ''}" />
               </div>
               <div class="form-group">
                 <label class="form-label" for="input-kabupaten">Kabupaten</label>
-                <input type="text" class="form-input" id="input-kabupaten" placeholder="Kabupaten lahan" value="${currentUser.kabupaten || ''}" />
+                <input type="text" class="form-input" id="input-kabupaten" placeholder="Terisi otomatis dari GPS" value="${currentUser.kabupaten || ''}" />
               </div>
             </div>
-            <div class="form-group" style="margin-top:12px">
+
+            <div class="form-group">
               <label class="form-label" for="input-provinsi">Provinsi</label>
               <input type="text" class="form-input" id="input-provinsi" placeholder="mis. Jawa Barat" value="${currentUser.provinsi || ''}" />
             </div>
-            <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px">
-              <button class="btn-glass" id="btn-gps" onclick="simulateGPS()">📍 Deteksi Lokasi GPS</button>
-              <button class="btn-primary" id="btn-simpan" onclick="simpanLahan()" style="margin-left:auto">💾 Simpan Lahan Baru</button>
+
+            <div class="tanam-toggle-card">
+              <label class="tanam-toggle-header" for="toggle-mulai-tanam">
+                <span>🌱 Langsung mulai tanam sekarang?</span>
+                <input type="checkbox" id="toggle-mulai-tanam" checked onchange="toggleMulaiTanamFields()" />
+              </label>
+              <div id="mulai-tanam-fields" style="margin-top:14px">
+                <div class="form-grid" style="margin-bottom:0">
+                  <div class="form-group">
+                    <label class="form-label" for="input-varietas">Varietas Padi</label>
+                    <select class="form-select" id="input-varietas" onchange="updateInputAreaPreview()">
+                      <option value="">Memuat varietas...</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="input-tanam">Tanggal Mulai Tanam</label>
+                    <input type="date" class="form-input" id="input-tanam" value="${todayStr}" onchange="updateInputAreaPreview()" />
+                  </div>
+                </div>
+                <div class="live-preview-box" id="input-live-preview" style="display:none"></div>
+              </div>
             </div>
+
+            <button type="button" class="btn-primary" id="btn-simpan" onclick="simpanLahan()" style="width:100%;justify-content:center;padding:14px;font-size:0.95rem;margin-top:16px">💾 Simpan Lahan &amp; Mulai Tanam</button>
           </div>
+
           <div class="map-container" id="input-map-container">
             <div class="map-header">
               <div>
-                <div class="map-title">🗺️ Klik Peta untuk Menentukan Lokasi Lahan</div>
-                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px">Klik sembarang titik di peta · Atau seret 📍 pin · Koordinat otomatis terisi</div>
-              </div>
-              <div style="display:flex;gap:8px;font-size:0.78rem">
-                <span style="color:var(--green-300)">🟢 Petani lain</span>
-                <span style="color:var(--text-muted)">📍 Lokasi baru</span>
+                <div class="map-title">🗺️ Pilih Titik Sawah di Peta</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px">Ketuk peta atau geser 📍 pin untuk menandai lokasi sawah Anda</div>
               </div>
             </div>
             <div id="input-lat-lng" style="font-size:0.78rem;color:var(--text-muted);padding:0 16px 8px;font-family:monospace">
@@ -1007,7 +1560,7 @@ const VIEW_RENDERERS = {
 
       if (!lahanList.length) {
         return `<div class="app-header"><div class="app-header-left"><h1>🕐 Timeline Tanam</h1></div></div>` +
-          renderEmpty('Belum ada lahan', 'Tambahkan lahan terlebih dahulu untuk melihat timeline pertumbuhan.', '+ Tambah Lahan', "navigateTo('input')");
+          renderEmpty('Belum ada lahan', 'Tambahkan lahan terlebih dahulu untuk melihat timeline pertumbuhan.', '➕ Tambah Lahan', "navigateTo('input')");
       }
 
       if (!selectedTimelineLahanId || !lahanList.find(l => l.id_lahan === selectedTimelineLahanId)) {
@@ -1020,18 +1573,18 @@ const VIEW_RENDERERS = {
           <div class="app-header">
             <div class="app-header-left">
               <h1>🕐 Timeline Pertumbuhan Padi</h1>
-              <p>Pantau setiap tahap dari awal tanam hingga panen secara real-time</p>
+              <p>Pantau setiap tahap dari awal tanam hingga panen</p>
             </div>
           </div>
           <div class="app-content">
-            <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+            <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap">
               ${lahanList.map(l => `
                 <button onclick="switchTimelineLahan('${l.id_lahan}')"
-                  style="padding:8px 18px;border-radius:var(--radius-md);border:1px solid ${l.id_lahan===selectedTimelineLahanId?'var(--green-400)':'var(--surface-border)'};background:${l.id_lahan===selectedTimelineLahanId?'rgba(72,187,120,0.15)':'var(--surface-card2)'};color:${l.id_lahan===selectedTimelineLahanId?'var(--green-300)':'var(--text-secondary)'};font-size:0.82rem;font-weight:600;cursor:pointer">
+                  style="padding:8px 16px;border-radius:var(--radius-md);border:1px solid ${l.id_lahan===selectedTimelineLahanId?'var(--green-400)':'var(--surface-border)'};background:${l.id_lahan===selectedTimelineLahanId?'rgba(72,187,120,0.15)':'var(--surface-card2)'};color:${l.id_lahan===selectedTimelineLahanId?'var(--green-300)':'var(--text-secondary)'};font-size:0.82rem;font-weight:600;cursor:pointer">
                   🌾 ${l.nama_lahan} (Kosong)
                 </button>`).join('')}
             </div>
-            ${renderEmpty('Lahan Kosong', 'Lahan ini belum memiliki siklus tanam yang aktif. Silakan mulai tanam di dasbor terlebih dahulu.', 'Ke Dasbor Saya', "navigateTo('dashboard')")}
+            ${renderEmpty('Lahan Kosong', 'Lahan ini belum memiliki siklus tanam yang aktif. Silakan mulai tanam di Beranda.', 'Ke Beranda', "navigateTo('dashboard')")}
           </div>`;
       }
 
@@ -1039,7 +1592,6 @@ const VIEW_RENDERERS = {
       try {
         const dbChecks = await apiGet(`/timeline-checks/${sel.id_siklus}`);
         Object.keys(dbChecks).forEach(k => {
-          // Simpan dengan key siklus (bukan lahan) agar tidak bentrok antar siklus
           localStorage.setItem(`tl_${sel.id_siklus}_${k}`, String(dbChecks[k]));
         });
       } catch (err) {
@@ -1058,28 +1610,28 @@ const VIEW_RENDERERS = {
         <div class="app-header">
           <div class="app-header-left">
             <h1>🕐 Timeline Pertumbuhan Padi</h1>
-            <p>Pantau setiap tahap dari awal tanam hingga panen secara real-time</p>
+            <p>Pantau setiap tahap dari awal tanam hingga panen</p>
           </div>
-          <div id="realtime-clock" style="font-family:var(--font-display);font-size:0.85rem;color:var(--green-300);background:rgba(72,187,120,0.1);border:1px solid rgba(72,187,120,0.2);border-radius:var(--radius-md);padding:8px 16px;text-align:right;min-width:160px">
+          <div id="realtime-clock" style="font-family:var(--font-display);font-size:0.85rem;color:var(--green-300);background:rgba(72,187,120,0.1);border:1px solid rgba(72,187,120,0.2);border-radius:var(--radius-md);padding:8px 14px;text-align:right">
             <div style="font-size:0.7rem;color:var(--text-muted)">Waktu Sekarang</div>
             <div id="clock-time" style="font-weight:700">--:--:--</div>
             <div id="clock-date" style="font-size:0.72rem;color:var(--text-secondary)"></div>
           </div>
         </div>
         <div class="app-content">
-          <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+          <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap">
             ${lahanList.map(l => `
               <button onclick="switchTimelineLahan('${l.id_lahan}')"
-                style="padding:8px 18px;border-radius:var(--radius-md);border:1px solid ${l.id_lahan===sel.id_lahan?'var(--green-400)':'var(--surface-border)'};background:${l.id_lahan===sel.id_lahan?'rgba(72,187,120,0.15)':'var(--surface-card2)'};color:${l.id_lahan===sel.id_lahan?'var(--green-300)':'var(--text-secondary)'};font-size:0.82rem;font-weight:600;cursor:pointer">
+                style="padding:8px 16px;border-radius:var(--radius-md);border:1px solid ${l.id_lahan===sel.id_lahan?'var(--green-400)':'var(--surface-border)'};background:${l.id_lahan===sel.id_lahan?'rgba(72,187,120,0.15)':'var(--surface-card2)'};color:${l.id_lahan===sel.id_lahan?'var(--green-300)':'var(--text-secondary)'};font-size:0.82rem;font-weight:600;cursor:pointer">
                 🌾 ${l.nama_lahan} ${l.status==='kosong'?'(Kosong)':''}
               </button>`).join('')}
           </div>
 
-          <div class="form-card" style="margin-bottom:24px">
+          <div class="form-card" style="margin-bottom:20px">
             <div class="form-card-title">📊 Progress Tanam — ${sel.nama_lahan}</div>
-            <div style="display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;margin-bottom:16px">
+            <div class="timeline-hero-row">
               <div>
-                <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-bottom:8px">
+                <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;gap:8px;flex-wrap:wrap">
                   <span>🌱 Mulai: ${formatDate(sel.tgl_tanam)}</span>
                   <span>🎉 Est. Panen: ${formatDate(sel.tgl_panen)}</span>
                 </div>
@@ -1089,12 +1641,12 @@ const VIEW_RENDERERS = {
                   </div>
                 </div>
               </div>
-              <div style="text-align:center;min-width:80px">
+              <div style="text-align:center;min-width:72px">
                 <div style="font-family:var(--font-display);font-size:1.8rem;font-weight:800;background:var(--grad-brand);-webkit-background-clip:text;background-clip:text;color:transparent">${daysSince}</div>
                 <div style="font-size:0.7rem;color:var(--text-muted)">HST</div>
               </div>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+            <div class="timeline-mini-grid">
               <div style="text-align:center;padding:10px;background:var(--surface-card2);border-radius:var(--radius-md)">
                 <div style="font-size:0.7rem;color:var(--text-muted)">Varietas</div>
                 <div style="font-weight:700;font-size:0.9rem;color:var(--green-300)">${sel.varietas.nama_padi}</div>
@@ -1110,7 +1662,7 @@ const VIEW_RENDERERS = {
             </div>
           </div>
 
-          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px;font-size:0.75rem">
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px;font-size:0.75rem">
             <span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--green-400);display:inline-block"></span>Selesai/Sudah dilakukan</span>
             <span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--gold-400);display:inline-block"></span>Akan datang</span>
             <span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--red-400);display:inline-block"></span>Mendesak ≤7 hari</span>
@@ -1125,13 +1677,13 @@ const VIEW_RENDERERS = {
     kalender: async () => {
       const lahanList = await apiGet(`/lahan/${currentUser.id_user}`);
       if (!lahanList.length) return `<div class="app-header"><div class="app-header-left"><h1>📅 Kalender Tanam</h1></div></div>` +
-        renderEmpty('Belum ada lahan', 'Tambahkan lahan untuk melihat kalender tanam.', '+ Tambah Lahan', "navigateTo('input')");
+        renderEmpty('Belum ada lahan', 'Tambahkan lahan untuk melihat kalender tanam.', '➕ Tambah Lahan', "navigateTo('input')");
 
       return `
         <div class="app-header"><div class="app-header-left"><h1>📅 Kalender Tanam Digital</h1><p>Jadwal tanam, pemupukan, dan panen seluruh lahan Anda</p></div></div>
         <div class="app-content">
-          <div class="table-container">
-            <div class="table-header"><div><div class="table-title">📋 Kalender Semua Lahan (${lahanList.length} lahan)</div><div class="table-subtitle">Data real-time dari database AgriSync</div></div></div>
+          <div class="table-container" role="region" tabindex="0" aria-label="Tabel kalender tanam">
+            <div class="table-header"><div><div class="table-title">📋 Kalender Semua Lahan (${lahanList.length} lahan)</div><div class="table-subtitle">Geser ke samping untuk melihat seluruh kolom</div></div></div>
             <table class="data-table"><thead><tr>
               <th>Nama Lahan</th><th>Varietas</th><th>Luas (Ha)</th><th>Tanam</th>
               <th>Pupuk Dasar</th><th>Pupuk Susulan</th><th>Panen Estimasi</th><th>Status</th>
@@ -1141,10 +1693,10 @@ const VIEW_RENDERERS = {
                 <td>${p.status === 'kosong' ? '<span style="color:var(--text-muted)">-</span>' : p.varietas.nama_padi}</td>
                 <td>${p.luas_ha} Ha</td>
                 <td>${p.status === 'kosong' ? '<span style="color:var(--text-muted)">-</span>' : formatDate(p.tgl_tanam)}</td>
-                <td>${p.status === 'kosong' ? '<span style="color:var(--text-muted)">-</span>' : `${formatDate(p.tgl_pupuk_1)}<br><small style="color:var(--text-muted)">${p.pupuk_1} kg</small>`}</td>
-                <td>${p.status === 'kosong' ? '<span style="color:var(--text-muted)">-</span>' : `${formatDate(p.tgl_pupuk_2)}<br><small style="color:var(--text-muted)">${p.pupuk_2} kg</small>`}</td>
+                <td>${p.status === 'kosong' ? '<span style="color:var(--text-muted)">-</span>' : `${formatDate(p.tgl_pupuk_1)}<br><small style="color:var(--text-muted)">${formatKarung(p.pupuk_1)}</small>`}</td>
+                <td>${p.status === 'kosong' ? '<span style="color:var(--text-muted)">-</span>' : `${formatDate(p.tgl_pupuk_2)}<br><small style="color:var(--text-muted)">${formatKarung(p.pupuk_2)}</small>`}</td>
                 <td>${p.status === 'kosong' ? '<span style="color:var(--text-muted)">-</span>' : formatDate(p.tgl_panen)}</td>
-                <td>${p.status === 'kosong' ? '<span class="badge" style="background:rgba(255,255,255,0.05);color:var(--text-muted)">💤 Kosong</span>' : p.hari_panen > 30 ? '<span class="badge badge-blue">🌱 Tumbuh</span>' : p.hari_panen > 0 ? '<span class="badge badge-gold">🌾 Mendekati Panen</span>' : '<span class="badge badge-green">✅ Panen</span>'}</td>
+                <td>${p.status === 'kosong' ? '<span class="badge" style="background:rgba(128,128,128,0.12);color:var(--text-muted)">💤 Kosong</span>' : p.hari_panen > 30 ? '<span class="badge badge-blue">🌱 Tumbuh</span>' : p.hari_panen > 0 ? '<span class="badge badge-gold">🌾 Mendekati Panen</span>' : '<span class="badge badge-green">✅ Panen</span>'}</td>
               </tr>`).join('')}
             </tbody></table>
           </div>
@@ -1153,21 +1705,21 @@ const VIEW_RENDERERS = {
 
     rab: async () => {
       const lahanList = await apiGet(`/lahan/${currentUser.id_user}`);
-      if (!lahanList.length) return `<div class="app-header"><div class="app-header-left"><h1>💰 RAB & Estimasi Panen</h1></div></div>` +
-        renderEmpty('Belum ada lahan', 'Tambahkan lahan untuk melihat RAB.', '+ Tambah Lahan', "navigateTo('input')");
+      if (!lahanList.length) return `<div class="app-header"><div class="app-header-left"><h1>💰 RAB &amp; Estimasi Panen</h1></div></div>` +
+        renderEmpty('Belum ada lahan', 'Tambahkan lahan untuk melihat RAB.', '➕ Tambah Lahan', "navigateTo('input')");
 
       const p = (!selectedLahanId ? lahanList[0] : lahanList.find(x => x.id_lahan === selectedLahanId)) || lahanList[0];
 
       if (p.status === 'kosong') {
         return `
           <div class="app-header">
-            <div class="app-header-left"><h1>💰 RAB & Estimasi Panen</h1><p>Rencana Anggaran Biaya musim tanam — ${p.nama_lahan}</p></div>
+            <div class="app-header-left"><h1>💰 RAB &amp; Estimasi Panen</h1><p>Rencana Anggaran Biaya musim tanam — ${p.nama_lahan}</p></div>
             <select class="form-select" style="width:auto;font-size:0.82rem" onchange="selectedLahanId=this.value;navigateTo('rab')">
               ${lahanList.map(l => `<option value="${l.id_lahan}" ${l.id_lahan===p.id_lahan?'selected':''}>${l.nama_lahan}</option>`).join('')}
             </select>
           </div>
           <div class="app-content">
-            ${renderEmpty('Tidak ada Siklus Aktif', 'Lahan ini kosong dan belum memiliki proyeksi RAB. Mulai siklus tanam untuk melihat RAB.', 'Ke Dasbor Saya', "navigateTo('dashboard')")}
+            ${renderEmpty('Tidak ada Siklus Aktif', 'Lahan ini kosong dan belum memiliki proyeksi RAB. Mulai siklus tanam untuk melihat RAB.', 'Ke Beranda', "navigateTo('dashboard')")}
           </div>`;
       }
 
@@ -1179,22 +1731,22 @@ const VIEW_RENDERERS = {
 
       return `
         <div class="app-header">
-          <div class="app-header-left"><h1>💰 RAB & Estimasi Panen</h1><p>Rencana Anggaran Biaya musim tanam — ${p.nama_lahan}</p></div>
+          <div class="app-header-left"><h1>💰 RAB &amp; Estimasi Panen</h1><p>Rencana Anggaran Biaya musim tanam — ${p.nama_lahan}</p></div>
           <select class="form-select" style="width:auto;font-size:0.82rem" onchange="selectedLahanId=this.value;navigateTo('rab')">
             ${lahanList.map(l => `<option value="${l.id_lahan}" ${l.id_lahan===p.id_lahan?'selected':''}>${l.nama_lahan}</option>`).join('')}
           </select>
         </div>
         <div class="app-content">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px">
+          <div class="rab-two-col">
             <div class="form-card" style="margin-bottom:0">
               <div class="form-card-title">📋 Biaya Produksi</div>
               <div style="display:flex;flex-direction:column;gap:14px">
-                ${[{label:'Pupuk Urea',desc:`${p.kebutuhan_pupuk} kg × Rp ${hargaUrea.toLocaleString('id')}`,nilai:biayaPupuk},
+                ${[{label:'Pupuk Urea',desc:`${formatKarung(p.kebutuhan_pupuk)} × Rp ${hargaUrea.toLocaleString('id')}`,nilai:biayaPupuk},
                    {label:'Pengolahan Lahan',desc:`${p.luas_ha} Ha`,nilai:biayaOlah},
                    {label:'Tenaga Kerja',desc:'Tanam, rawat, panen',nilai:biayaTenaga}].map(item => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--surface-border)">
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--surface-border);gap:8px">
                     <div><div style="font-size:0.9rem;font-weight:500">${item.label}</div><div style="font-size:0.75rem;color:var(--text-muted)">${item.desc}</div></div>
-                    <div style="font-family:var(--font-display);font-weight:600;color:var(--red-400)">Rp ${item.nilai.toLocaleString('id')}</div>
+                    <div style="font-family:var(--font-display);font-weight:600;color:var(--red-400);white-space:nowrap">Rp ${item.nilai.toLocaleString('id')}</div>
                   </div>`).join('')}
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:12px;background:rgba(239,68,68,0.08);border-radius:var(--radius-md)">
                   <strong>Total Biaya</strong><strong style="font-size:1.1rem;color:var(--red-400)">Rp ${totalBiaya.toLocaleString('id')}</strong>
@@ -1204,13 +1756,13 @@ const VIEW_RENDERERS = {
             <div class="form-card" style="margin-bottom:0">
               <div class="form-card-title">📈 Proyeksi Pendapatan</div>
               <div style="display:flex;flex-direction:column;gap:14px">
-                <div style="display:flex;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--surface-border)">
+                <div style="display:flex;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--surface-border);gap:8px">
                   <div><div style="font-size:0.9rem;font-weight:500">Estimasi Hasil Panen</div><div style="font-size:0.75rem;color:var(--text-muted)">${p.tonase_est} ton GKG</div></div>
-                  <div style="font-family:var(--font-display);font-weight:600;color:var(--green-300)">${(p.tonase_est*1000).toLocaleString('id')} kg</div>
+                  <div style="font-family:var(--font-display);font-weight:600;color:var(--green-300);white-space:nowrap">${(p.tonase_est*1000).toLocaleString('id')} kg</div>
                 </div>
-                <div style="display:flex;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--surface-border)">
+                <div style="display:flex;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--surface-border);gap:8px">
                   <div><div style="font-size:0.9rem;font-weight:500">Harga Gabah</div><div style="font-size:0.75rem;color:var(--text-muted)">Harga patokan pemerintah</div></div>
-                  <div style="font-family:var(--font-display);font-weight:600;color:var(--green-300)">Rp ${hargaGabah.toLocaleString('id')}/kg</div>
+                  <div style="font-family:var(--font-display);font-weight:600;color:var(--green-300);white-space:nowrap">Rp ${hargaGabah.toLocaleString('id')}/kg</div>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:12px;background:rgba(72,187,120,0.08);border-radius:var(--radius-md)">
                   <strong>Total Pendapatan</strong><strong style="font-size:1.1rem;color:var(--green-300)">Rp ${pendapatan.toLocaleString('id')}</strong>
@@ -1231,13 +1783,11 @@ const VIEW_RENDERERS = {
     },
 
     toko_peta: async () => {
-      // Ambil data lahan aktif dan semua toko untuk ditampilkan di peta
       const lahanList = await apiGet(`/lahan/${currentUser.id_user}`);
       const lahanAktif = lahanList.find(l => l.status !== 'kosong');
       const kabupaten  = lahanAktif?.kabupaten || '';
       const provinsi   = lahanAktif?.provinsi  || '';
 
-      // Fetch toko berdasarkan lokasi lahan aktif (dengan fallback)
       const encodedKab = encodeURIComponent(kabupaten);
       const encodedProv = encodeURIComponent(provinsi);
       const tokoList = await apiGet(`/toko/${encodedKab}?provinsi=${encodedProv}`).catch(() => []);
@@ -1246,65 +1796,61 @@ const VIEW_RENDERERS = {
         <div class="app-header">
           <div class="app-header-left">
             <h1>🏪 Peta Toko Pupuk Terdekat</h1>
-            <p>Titik toko yang menyediakan pupuk Urea sesuai kebutuhanmu — klik marker untuk detail & pesan via WA</p>
+            <p>Titik toko yang menyediakan pupuk Urea — klik marker untuk detail &amp; pesan via WA</p>
           </div>
           ${kabupaten ? `<span class="badge badge-green">📍 ${kabupaten}</span>` : '<span class="badge">📍 Semua Wilayah</span>'}
         </div>
         <div class="app-content" style="padding:0">
 
-          <!-- Kebutuhan pupuk banner -->
           ${lahanAktif ? `
-          <div style="padding:14px 24px;background:rgba(72,187,120,0.06);border-bottom:1px solid var(--surface-border);
-                      display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <span style="font-size:0.85rem;color:var(--text-secondary)">
+          <div style="padding:14px 16px;background:rgba(72,187,120,0.06);border-bottom:1px solid var(--surface-border);
+                      display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="font-size:0.84rem;color:var(--text-secondary)">
               🌾 <strong style="color:var(--text-primary)">${lahanAktif.nama_lahan}</strong> —
               Varietas <strong style="color:var(--green-300)">${lahanAktif.varietas?.nama_padi || '-'}</strong> ·
-              Luas <strong>${parseFloat(lahanAktif.luas_ha).toFixed(1)} Ha</strong>
+              Luas <strong>${parseFloat(lahanAktif.luas_ha).toFixed(2)} Ha</strong>
             </span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <span style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.2);color:var(--gold-300);padding:4px 10px;border-radius:6px;font-size:0.78rem">
-                🌿 Total Urea: <strong>${lahanAktif.kebutuhan_pupuk?.toLocaleString('id') || '-'} kg</strong>
+                🌿 Total Urea: <strong>${formatKarung(lahanAktif.kebutuhan_pupuk || 0)}</strong>
               </span>
               <span style="background:rgba(72,187,120,0.08);border:1px solid rgba(72,187,120,0.15);color:var(--green-300);padding:4px 10px;border-radius:6px;font-size:0.78rem">
-                📅 Dasar (H+14): <strong>${lahanAktif.pupuk_1?.toLocaleString('id') || '-'} kg</strong>
+                📅 Dasar (+14h): <strong>${formatKarung(lahanAktif.pupuk_1 || 0)}</strong>
               </span>
-              <span style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.15);color:#a5b4fc;padding:4px 10px;border-radius:6px;font-size:0.78rem">
-                📅 Susulan (H+40): <strong>${lahanAktif.pupuk_2?.toLocaleString('id') || '-'} kg</strong>
+              <span style="background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.25);color:var(--blue-400);padding:4px 10px;border-radius:6px;font-size:0.78rem">
+                📅 Susulan (+40h): <strong>${formatKarung(lahanAktif.pupuk_2 || 0)}</strong>
               </span>
             </div>
           </div>` : `
-          <div style="padding:12px 24px;background:rgba(245,158,11,0.06);border-bottom:1px solid var(--surface-border);font-size:0.83rem;color:var(--gold-300)">
-            ⚠️ Belum ada lahan aktif. Mulai siklus tanam dahulu agar peta menampilkan toko berdasarkan kebutuhanmu.
+          <div style="padding:12px 16px;background:rgba(245,158,11,0.06);border-bottom:1px solid var(--surface-border);font-size:0.83rem;color:var(--gold-300)">
+            ⚠️ Belum ada lahan aktif. Mulai siklus tanam dahulu agar peta menampilkan toko sesuai kebutuhanmu.
           </div>`}
 
-          <!-- LEGENDA + FILTER -->
-          <div style="padding:10px 24px;display:flex;align-items:center;justify-content:space-between;
+          <div style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between;
                       border-bottom:1px solid var(--surface-border);flex-wrap:wrap;gap:8px">
-            <div style="display:flex;gap:16px;font-size:0.78rem;align-items:center">
+            <div style="display:flex;gap:12px;font-size:0.76rem;align-items:center;flex-wrap:wrap">
               <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#4ade80;margin-right:4px"></span>Stok Cukup</span>
-              <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#f59e0b;margin-right:4px"></span>Stok Terbatas</span>
-              <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ef4444;margin-right:4px"></span>Stok Habis</span>
-              <span style="color:var(--text-muted)">${tokoList.length} toko ditemukan</span>
+              <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#f59e0b;margin-right:4px"></span>Terbatas</span>
+              <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ef4444;margin-right:4px"></span>Habis</span>
+              <span style="color:var(--text-muted)">${tokoList.length} toko</span>
             </div>
             <div style="display:flex;gap:8px">
               <button id="btn-filter-all" onclick="filterTokoMap('all')"
-                style="padding:5px 12px;border-radius:6px;font-size:0.75rem;cursor:pointer;
+                style="padding:6px 12px;border-radius:6px;font-size:0.76rem;cursor:pointer;
                        background:rgba(72,187,120,0.15);border:1px solid var(--green-400);color:var(--green-300)">
-                Tampilkan Semua
+                Semua
               </button>
               <button id="btn-filter-cukup" onclick="filterTokoMap('cukup')"
-                style="padding:5px 12px;border-radius:6px;font-size:0.75rem;cursor:pointer;
+                style="padding:6px 12px;border-radius:6px;font-size:0.76rem;cursor:pointer;
                        background:var(--surface-card2);border:1px solid var(--surface-border);color:var(--text-secondary)">
-                Stok Cukup Saja
+                Stok Cukup
               </button>
             </div>
           </div>
 
-          <!-- MAP -->
-          <div id="leaflet-map" style="height:480px;width:100%"></div>
+          <div id="leaflet-map" style="height:320px;width:100%"></div>
 
-          <!-- DAFTAR TOKO (scrollable) -->
-          <div style="padding:16px 24px 24px">
+          <div style="padding:16px">
             <div style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:12px">
               📋 Daftar Toko
             </div>
@@ -1318,16 +1864,16 @@ const VIEW_RENDERERS = {
 
                 const waMsg = lahanAktif
                   ? `https://wa.me/${toko.no_hp?.replace(/\D/g,'')}?text=${encodeURIComponent(
-                      `Halo ${toko.nama_toko}, saya ingin pesan Urea:\n• Varietas: ${lahanAktif.varietas?.nama_padi}\n• Luas: ${lahanAktif.luas_ha} Ha\n• Total: ${(lahanAktif.kebutuhan_pupuk||0).toLocaleString('id')} kg\n  - Dasar (H+14): ${(lahanAktif.pupuk_1||0).toLocaleString('id')} kg\n  - Susulan (H+40): ${(lahanAktif.pupuk_2||0).toLocaleString('id')} kg\nApakah stok tersedia? Terima kasih.`
+                      `Halo ${toko.nama_toko}, saya ingin pesan Urea:\n• Varietas: ${lahanAktif.varietas?.nama_padi}\n• Luas: ${lahanAktif.luas_ha} Ha\n• Total: ${formatKarung(lahanAktif.kebutuhan_pupuk || 0)}\n  - Dasar (H+14): ${formatKarung(lahanAktif.pupuk_1 || 0)}\n  - Susulan (H+40): ${formatKarung(lahanAktif.pupuk_2 || 0)}\nApakah stok tersedia? Terima kasih.`
                     )}`
                   : `https://wa.me/${toko.no_hp?.replace(/\D/g,'')}`;
 
                 return `<div class="toko-peta-item" data-stok="${stokCukup ? 'cukup' : stokTerbatas ? 'terbatas' : 'habis'}"
-                    style="display:flex;align-items:center;gap:12px;padding:12px 14px;
+                    style="display:flex;align-items:center;gap:12px;padding:12px 14px;flex-wrap:wrap;
                            background:var(--surface-card2);border:1px solid var(--surface-border);
                            border-left:3px solid ${stokColor};border-radius:var(--radius-md)">
                   <div style="font-size:1.2rem">🏪</div>
-                  <div style="flex:1;min-width:0">
+                  <div style="flex:1;min-width:180px">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px">
                       <strong style="font-size:0.88rem">${toko.nama_toko}</strong>
                       <span style="font-size:0.7rem;color:${stokColor};border:1px solid ${stokColor}44;
@@ -1339,8 +1885,8 @@ const VIEW_RENDERERS = {
                     </div>
                   </div>
                   ${toko.no_hp ? `<a href="${waMsg}" target="_blank"
-                    style="padding:7px 12px;background:rgba(37,211,102,0.12);border:1px solid rgba(37,211,102,0.3);
-                           color:#25d366;border-radius:7px;text-decoration:none;font-size:0.75rem;white-space:nowrap;font-weight:600">
+                    style="padding:8px 12px;background:rgba(37,211,102,0.12);border:1px solid rgba(37,211,102,0.3);
+                           color:#16a34a;border-radius:8px;text-decoration:none;font-size:0.78rem;white-space:nowrap;font-weight:700">
                     💬 Pesan WA
                   </a>` : ''}
                 </div>`;
@@ -1356,10 +1902,10 @@ const VIEW_RENDERERS = {
       const historyList = await apiGet(`/siklus/history/${currentUser.id_user}`);
 
       return `
-        <div class="app-header"><div class="app-header-left"><h1>📋 Rekam Jejak & Histori Lahan</h1><p>Daftar lahan fisik dan histori siklus penanaman sebelumnya</p></div></div>
+        <div class="app-header"><div class="app-header-left"><h1>📋 Rekam Jejak &amp; Histori Lahan</h1><p>Daftar lahan fisik dan histori siklus penanaman sebelumnya</p></div></div>
         <div class="app-content">
           
-          <div class="table-container" style="margin-bottom:32px">
+          <div class="table-container" role="region" tabindex="0" aria-label="Daftar lahan fisik" style="margin-bottom:24px">
             <div class="table-header"><div><div class="table-title">🗂️ Daftar Lahan Fisik (tb_lahan)</div><div class="table-subtitle">${lahanList.length} lahan terdaftar dalam sistem</div></div></div>
             <table class="data-table"><thead><tr>
               <th>ID Lahan</th><th>Nama Lahan</th><th>Lokasi</th><th>Luas (Ha)</th><th>Status Saat Ini</th><th>Aksi</th>
@@ -1369,13 +1915,13 @@ const VIEW_RENDERERS = {
                 <td><strong>${p.nama_lahan}</strong></td>
                 <td>${p.kecamatan || '-'}, ${p.kabupaten || '-'}</td>
                 <td>${p.luas_ha} Ha</td>
-                <td>${p.status === 'kosong' ? '<span class="badge" style="background:rgba(255,255,255,0.05);color:var(--text-muted)">💤 Kosong</span>' : '<span class="badge badge-green">🌱 Siklus Aktif</span>'}</td>
-                <td><button onclick="hapusLahan('${p.id_lahan}','${p.nama_lahan}')" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:var(--red-400);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:0.75rem">🗑️ Hapus</button></td>
+                <td>${p.status === 'kosong' ? '<span class="badge" style="background:rgba(128,128,128,0.12);color:var(--text-muted)">💤 Kosong</span>' : '<span class="badge badge-green">🌱 Siklus Aktif</span>'}</td>
+                <td><button onclick="hapusLahan('${p.id_lahan}','${p.nama_lahan}')" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:var(--red-400);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:0.78rem">🗑️ Hapus</button></td>
               </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted)">Belum ada lahan terdaftar</td></tr>'}
             </tbody></table>
           </div>
 
-          <div class="table-container">
+          <div class="table-container" role="region" tabindex="0" aria-label="Histori siklus panen">
             <div class="table-header"><div><div class="table-title">🎉 Histori Siklus Panen (tb_siklus_tanam - Selesai)</div><div class="table-subtitle">Catatan siklus pertumbuhan padi yang telah dipanen</div></div></div>
             <table class="data-table"><thead><tr>
               <th>ID Siklus</th><th>Lahan</th><th>Komoditas</th><th>Mulai Tanam</th><th>Estimasi Hasil</th><th>Estimasi Pendapatan</th><th>Status</th>
@@ -1392,6 +1938,71 @@ const VIEW_RENDERERS = {
             </tbody></table>
           </div>
 
+        </div>`;
+    },
+
+    menu: async () => {
+      const storedTheme = getStoredColorScheme() || 'system';
+      const sysTheme = getSystemColorScheme() === 'light' ? 'Terang' : 'Gelap';
+      const onlineText = navigator.onLine ? '🟢 Online (Terhubung ke server)' : '📡 Mode Offline (Data lokal)';
+      const canInstall = !isStandaloneMode() && Boolean(deferredInstallPrompt || isIosSafari());
+
+      return `
+        <div class="app-header">
+          <div class="app-header-left">
+            <h1>☰ Menu &amp; Akun Petani</h1>
+            <p>Fitur tambahan, mode layar sawah, dan pengaturan akun</p>
+          </div>
+        </div>
+        <div class="app-content">
+          <div class="petani-menu-profile">
+            <div class="user-avatar" style="width:48px;height:48px;font-size:1.15rem;flex-shrink:0">${(currentUser?.nama || 'P')[0].toUpperCase()}</div>
+            <div style="min-width:0;flex:1">
+              <div style="font-family:var(--font-display);font-size:1.05rem;font-weight:700">${currentUser?.nama || '-'}</div>
+              <div style="font-size:0.8rem;color:var(--text-muted)">${currentUser?.kecamatan || '-'}, ${currentUser?.kabupaten || '-'}</div>
+              <div style="font-size:0.76rem;color:var(--green-300);margin-top:4px;font-weight:600">${onlineText}</div>
+            </div>
+          </div>
+
+          <div class="petani-menu-grid">
+            <button type="button" class="petani-menu-item" onclick="navigateTo('kalender')">
+              <span><strong>📅 Kalender Tanam</strong><br><small style="color:var(--text-muted)">Lihat jadwal pupuk &amp; panen semua lahan</small></span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="petani-menu-item" onclick="navigateTo('rab')">
+              <span><strong>💰 RAB &amp; Estimasi Panen</strong><br><small style="color:var(--text-muted)">Hitung modal pupuk, tenaga, &amp; laba bersih</small></span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="petani-menu-item" onclick="navigateTo('histori')">
+              <span><strong>📋 Histori Lahan &amp; Panen</strong><br><small style="color:var(--text-muted)">Kelola lahan &amp; catatan panen terdahulu</small></span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <div class="form-card" style="padding:16px;margin-bottom:16px">
+            <div style="font-family:var(--font-display);font-weight:700;font-size:0.92rem;margin-bottom:6px">☀️ Tampilan Layar (Mode Sawah)</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px">Gunakan Mode Terang agar tetap jelas terbaca di bawah sinar matahari sawah.</div>
+            <div class="theme-segmented" id="theme-segmented-control">
+              <button type="button" class="theme-seg-btn ${storedTheme==='light'?'active':''}" data-mode="light" onclick="setColorSchemePreference('light')">☀️ Terang</button>
+              <button type="button" class="theme-seg-btn ${storedTheme==='dark'?'active':''}" data-mode="dark" onclick="setColorSchemePreference('dark')">🌙 Gelap</button>
+              <button type="button" class="theme-seg-btn ${storedTheme==='system'?'active':''}" data-mode="system" onclick="setColorSchemePreference('system')">📱 HP (${sysTheme})</button>
+            </div>
+          </div>
+
+          <div class="petani-menu-grid">
+            <button type="button" class="petani-menu-item" id="btn-menu-install" onclick="promptPwaInstall()" ${canInstall ? '' : 'hidden'}>
+              <span><strong>📲 Pasang Aplikasi ke Layar Utama HP</strong><br><small style="color:var(--text-muted)">Buka AgriSync layar penuh tanpa browser</small></span>
+              <span aria-hidden="true">↓</span>
+            </button>
+            <button type="button" class="petani-menu-item" onclick="showLanding()">
+              <span><strong>🏠 Halaman Pengenalan AgriSync</strong><br><small style="color:var(--text-muted)">Lihat informasi ekosistem &amp; peran lain</small></span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="petani-menu-item" onclick="doLogout()" style="border-color:rgba(239,68,68,0.3);color:var(--red-400)">
+              <span><strong>🚪 Keluar / Ganti Akun</strong><br><small style="color:var(--text-muted)">Masuk ulang dengan akun lain</small></span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
         </div>`;
     },
   },
@@ -1823,7 +2434,7 @@ function renderTimelineEvent(p, ev, idx, total) {
         <div class="tl-desc">${ev.desc}</div>
         <div class="tl-detail-box" id="tl-detail-${p.id_lahan}-${ev.key}" style="display:none">
           <div class="tl-detail-text">${ev.detail}</div>
-          ${ev.type==='fertilizer'?`<div class="tl-detail-highlight"><span>📦 Jumlah:</span> <strong>${ev.key==='pupuk_dasar'?p.pupuk_1.toLocaleString('id')+' kg Urea (40%)':p.pupuk_2.toLocaleString('id')+' kg Urea (60%)'}</strong> &nbsp;·&nbsp; <span>💰 Biaya:</span> <strong>Rp ${(ev.key==='pupuk_dasar'?p.pupuk_1*2250:p.pupuk_2*2250).toLocaleString('id')}</strong></div>`:''}
+          ${ev.type==='fertilizer'?`<div class="tl-detail-highlight"><span>📦 Jumlah:</span> <strong>${ev.key==='pupuk_dasar'?formatKarung(p.pupuk_1)+' Urea (40%)':formatKarung(p.pupuk_2)+' Urea (60%)'}</strong> &nbsp;·&nbsp; <span>💰 Biaya:</span> <strong>Rp ${(ev.key==='pupuk_dasar'?p.pupuk_1*2250:p.pupuk_2*2250).toLocaleString('id')}</strong></div>`:''}
           ${ev.type==='harvest'?`<div class="tl-detail-highlight"><span>🌾 Estimasi:</span> <strong>${p.tonase_est} ton</strong> &nbsp;·&nbsp; <span>💰 Pendapatan:</span> <strong>Rp ${(p.estimasi_pendapatan/1e6).toFixed(1)} Jt</strong></div>`:''}
           ${ev.checkable?`<div style="margin-top:12px">
             ${canCheck?`<button id="tl-check-btn-${p.id_lahan}-${ev.key}" onclick="event.stopPropagation();toggleTimelineCheck('${checkKey}','${ev.key}')" class="tl-check-btn ${isChecked?'tl-check-done':'tl-check-pending'}">${isChecked?'☑️ Sudah Dilakukan — Klik untuk batal':'☐ Tandai Sudah Dilakukan'}</button>`:`<div class="tl-check-locked">🔒 Belum bisa dicentang — ${hari} hari lagi (${formatDate(evDate)})</div>`}
@@ -1898,7 +2509,7 @@ async function initTokoMap() {
   // Init peta (destroy dulu kalau ada)
   if (leafletMap) { leafletMap.remove(); leafletMap = null; }
   leafletMap = L.map('leaflet-map').setView([centerLat, centerLng], 10);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  L.tileLayer(getMapTileUrl(), {
     attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd', maxZoom: 20,
   }).addTo(leafletMap);
 
@@ -1956,14 +2567,14 @@ async function initTokoMap() {
     const marker = L.marker([parseFloat(toko.lat), parseFloat(toko.lng)], { icon })
       .addTo(leafletMap)
       .bindPopup(`<div style="font-family:'Inter',sans-serif;min-width:200px;font-size:0.83rem">
-        <div style="font-weight:700;margin-bottom:4px;color:#e2e8f0">${toko.nama_toko}</div>
-        <div style="color:#64748b;margin-bottom:6px;font-size:0.78rem">📍 ${toko.kecamatan||''}, ${toko.kabupaten}</div>
+        <div style="font-weight:700;margin-bottom:4px;color:var(--text-primary)">${toko.nama_toko}</div>
+        <div style="color:var(--text-muted);margin-bottom:6px;font-size:0.78rem">📍 ${toko.kecamatan||''}, ${toko.kabupaten}</div>
         <div style="margin-bottom:4px">🌿 Stok Urea: <strong style="color:${color}">${toko.stok_urea_kg.toLocaleString('id')} kg</strong></div>
-        <div style="margin-bottom:8px;color:#64748b;font-size:0.76rem">⏰ ${toko.jam_buka}</div>
+        <div style="margin-bottom:8px;color:var(--text-muted);font-size:0.76rem">⏰ ${toko.jam_buka}</div>
         <div style="font-weight:600;color:${color};margin-bottom:8px">${stokLabel}</div>
         ${waMsg ? `<a href="${waMsg}" target="_blank"
           style="display:block;text-align:center;padding:6px;background:rgba(37,211,102,0.15);
-                 border:1px solid rgba(37,211,102,0.3);color:#25d366;border-radius:6px;
+                 border:1px solid rgba(37,211,102,0.3);color:#16a34a;border-radius:6px;
                  text-decoration:none;font-weight:600;font-size:0.78rem">💬 Pesan via WhatsApp</a>` : ''}
       </div>`);
 
@@ -2024,8 +2635,10 @@ const VIEW_HOOKS = {
       if (_lastLahanList && _lastLahanList.length) {
         const p = _lastLahanList.find(x => x.id_lahan === selectedLahanId) || _lastLahanList[0];
         if (p) {
+          setTimeout(() => loadLahanWeather(p), 80);
           if (p.status === 'kosong') {
             apiGet('/varietas').then(varietas => {
+              _cachedVarietasList = varietas;
               const select = document.getElementById('detail-varietas');
               if (select) {
                 select.innerHTML = varietas.map(v => `<option value="${v.id_varietas}">${v.nama_padi} (${v.umur_panen} hari, ${v.potensi_ha} t/ha)</option>`).join('');
@@ -2038,6 +2651,15 @@ const VIEW_HOOKS = {
       }
     },
     input: () => {
+      apiGet('/varietas').then(varietas => {
+        _cachedVarietasList = varietas;
+        const select = document.getElementById('input-varietas');
+        if (select) {
+          select.innerHTML = varietas.map(v => `<option value="${v.id_varietas}">${v.nama_padi} (${v.umur_panen} hari, ${v.potensi_ha} t/ha)</option>`).join('');
+          updateInputAreaPreview();
+        }
+      }).catch(err => console.error('Gagal memuat varietas:', err));
+
       setTimeout(() => {
         const lat = -6.9175, lng = 107.6191;
         initMap(lat, lng, 12, true);
@@ -2046,6 +2668,7 @@ const VIEW_HOOKS = {
     },
     timeline: () => startRealtimeClock(),
     toko_peta: () => setTimeout(() => initTokoMap(), 100),
+    menu: () => updateInstallButtons(),
   },
   distributor: {
     peta: () => setTimeout(() => { initMap(-7.0, 108.0, 8); loadAndShowFarmerMarkers(); }, 100),
@@ -2141,9 +2764,9 @@ function setInputPin(lat, lng) {
   reverseGeocode(lat, lng);
   leafletMap.setView([lat, lng], leafletMap.getZoom() < 12 ? 13 : leafletMap.getZoom());
   inputPinMarker.bindPopup(`<div style="font-family:'Inter',sans-serif;min-width:170px">
-    <div style="font-weight:700;margin-bottom:6px;color:#e2e8f0">📍 Titik Lahan Dipilih</div>
-    <div style="font-size:0.78rem;color:#94a3b8">Lat: <strong style="color:#4ade80">${lat.toFixed(6)}</strong><br>Lng: <strong style="color:#4ade80">${lng.toFixed(6)}</strong></div>
-    <div style="font-size:0.72rem;color:#64748b;margin-top:6px">Seret pin untuk menyesuaikan posisi</div>
+    <div style="font-weight:700;margin-bottom:6px;color:var(--text-primary)">📍 Titik Lahan Dipilih</div>
+    <div style="font-size:0.78rem;color:var(--text-secondary)">Lat: <strong style="color:var(--green-300)">${lat.toFixed(6)}</strong><br>Lng: <strong style="color:var(--green-300)">${lng.toFixed(6)}</strong></div>
+    <div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px">Seret pin untuk menyesuaikan posisi</div>
   </div>`).openPopup();
 }
 
@@ -2174,7 +2797,7 @@ function initMap(lat = -6.9175, lng = 107.6191, zoom = 10, isInputMode = false) 
   inputPinMarker = null;
 
   leafletMap = L.map('leaflet-map').setView([lat, lng], zoom);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  L.tileLayer(getMapTileUrl(), {
     attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd', maxZoom: 20,
   }).addTo(leafletMap);
 
@@ -2200,14 +2823,14 @@ async function loadAndShowFarmerMarkers() {
       });
       L.marker([p.lat, p.lng], { icon }).addTo(leafletMap)
         .bindPopup(`<div style="font-family:'Inter',sans-serif;min-width:200px">
-          <div style="font-weight:700;margin-bottom:6px;color:#e2e8f0">🌾 ${p.nama}</div>
-          <div style="font-size:0.8rem;color:#94a3b8;margin-bottom:8px">${p.kecamatan || '-'}, ${p.kabupaten || '-'}</div>
+          <div style="font-weight:700;margin-bottom:6px;color:var(--text-primary)">🌾 ${p.nama}</div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:8px">${p.kecamatan || '-'}, ${p.kabupaten || '-'}</div>
           <div style="font-size:0.82rem;display:grid;gap:4px">
-            <div><span style="color:#64748b">Lahan:</span> <strong>${p.nama_lahan}</strong></div>
-            <div><span style="color:#64748b">Luas:</span> <strong>${p.luas_ha} Ha</strong></div>
-            <div><span style="color:#64748b">Varietas:</span> <strong>${p.varietas.nama_padi}</strong></div>
-            <div><span style="color:#64748b">Est. Panen:</span> <strong style="color:#4ade80">${p.tonase_est} Ton</strong></div>
-            <div><span style="color:#64748b">Panen:</span> <strong style="color:#f59e0b">${formatDate(p.tgl_panen)}</strong></div>
+            <div><span style="color:var(--text-muted)">Lahan:</span> <strong>${p.nama_lahan}</strong></div>
+            <div><span style="color:var(--text-muted)">Luas:</span> <strong>${p.luas_ha} Ha</strong></div>
+            <div><span style="color:var(--text-muted)">Varietas:</span> <strong>${p.varietas.nama_padi}</strong></div>
+            <div><span style="color:var(--text-muted)">Est. Panen:</span> <strong style="color:var(--green-300)">${p.tonase_est} Ton</strong></div>
+            <div><span style="color:var(--text-muted)">Panen:</span> <strong style="color:var(--gold-300)">${formatDate(p.tgl_panen)}</strong></div>
           </div>
         </div>`);
     });
@@ -2276,7 +2899,8 @@ async function simpanLahan() {
   if (!btn || !currentUser) return;
 
   const namaLahan  = document.getElementById('input-nama-lahan')?.value.trim() || 'Sawah Baru';
-  const luas       = parseFloat(document.getElementById('input-luas')?.value);
+  const convertedLuas = document.getElementById('input-area-val') ? getConvertedLuasHa() : parseFloat(document.getElementById('input-luas')?.value);
+  const luas       = parseFloat(convertedLuas);
   const kecamatan  = document.getElementById('input-kecamatan')?.value.trim();
   const kabupaten  = document.getElementById('input-kabupaten')?.value.trim();
   const provinsi   = document.getElementById('input-provinsi')?.value.trim();
@@ -2284,8 +2908,17 @@ async function simpanLahan() {
   const lat = parseFloat(document.getElementById('_input-lat')?.value || -6.9175);
   const lng = parseFloat(document.getElementById('_input-lng')?.value || 107.6191);
 
-  if (!luas || isNaN(luas) || luas <= 0) { alert('Masukkan luas lahan yang valid (> 0 Ha).'); return; }
+  if (!luas || isNaN(luas) || luas <= 0) { alert('Masukkan luas lahan yang valid (> 0).'); return; }
   if (luas > 1000) { alert('Luas lahan terlalu besar (maksimal 1000 Ha).'); return; }
+
+  const mulaiTanam = Boolean(document.getElementById('toggle-mulai-tanam')?.checked);
+  const idVarietas = document.getElementById('input-varietas')?.value;
+  const tglTanam   = document.getElementById('input-tanam')?.value;
+
+  if (mulaiTanam && (!idVarietas || !tglTanam)) {
+    alert('Pilih varietas padi dan tanggal mulai tanam.');
+    return;
+  }
 
   btn.textContent = '⏳ Menyimpan...'; btn.disabled = true;
 
@@ -2299,15 +2932,27 @@ async function simpanLahan() {
       provinsi:  provinsi  || currentUser.provinsi  || '',
     });
 
-    // Show success then redirect to dashboard
+    if (mulaiTanam && result.id_lahan) {
+      btn.textContent = '🌱 Memulai siklus tanam...';
+      try {
+        await apiPost('/siklus', {
+          id_lahan: result.id_lahan,
+          id_varietas: idVarietas,
+          tgl_tanam: tglTanam,
+        });
+      } catch (siklusErr) {
+        alert('Lahan tersimpan, namun siklus tanam belum dimulai: ' + siklusErr.message);
+      }
+    }
+
     btn.textContent = '✅ Tersimpan!';
     setTimeout(() => {
       selectedLahanId = result.id_lahan;
       navigateTo('dashboard');
-    }, 1200);
+    }, 900);
   } catch(err) {
     alert('Gagal menyimpan: ' + err.message);
-    btn.textContent = '💾 Simpan Lahan Baru'; btn.disabled = false;
+    btn.textContent = '💾 Simpan Lahan & Mulai Tanam'; btn.disabled = false;
   }
 }
 
@@ -2332,7 +2977,7 @@ async function prosesKUR() {
     if (btn) { btn.textContent = '⚡ Proses Otomatis (< 5 Menit)'; btn.disabled = false; }
     const result = document.getElementById('kur-result-content');
     if (result) result.innerHTML = `
-      <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px">
+      <div class="histori-kpi-grid">
         <div style="text-align:center;padding:16px;background:var(--surface-card2);border-radius:var(--radius-md)">
           <div style="font-size:0.75rem;color:var(--text-muted)">CREDIT SCORE</div>
           <div style="font-family:var(--font-display);font-size:1.5rem;font-weight:700;color:${p.credit_score>=70?'var(--green-300)':'var(--gold-300)'}">${p.credit_score}</div>
@@ -2440,10 +3085,49 @@ async function selesaikanSiklusTanam(siklusId, namaLahan) {
 // =============================================
 document.addEventListener('DOMContentLoaded', () => {
   loadUser();
+  syncThemeState();
+  setOfflineBanner(!navigator.onLine);
+  updateInstallButtons();
+
+  // Register Service Worker for PWA offline & installability
+  if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+    navigator.serviceWorker.register('/sw.js').catch(err => {
+      console.warn('Service worker registration skipped:', err.message);
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updateInstallButtons();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    updateInstallButtons();
+  });
+
+  window.addEventListener('online', () => setOfflineBanner(false));
+  window.addEventListener('offline', () => setOfflineBanner(true));
+  window.addEventListener('storage', e => {
+    if (e.key === 'color-scheme') syncThemeState();
+  });
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+      if (!getStoredColorScheme()) syncThemeState();
+    });
+  }
 
   createParticles();
   initScrollReveal();
   initNavbar();
+
+  // Auto-open app when launched as installed PWA or shortcut
+  const params = new URLSearchParams(window.location.search);
+  const shortcutView = params.get('view');
+  if (isStandaloneMode() || params.get('source') === 'pwa') {
+    showApp(currentUser?.role || 'petani', shortcutView);
+  }
 
   // Hero stats animation
   const heroStats = document.getElementById('hero-stats');

@@ -1,11 +1,31 @@
 <!DOCTYPE html>
-<html lang="id" data-color-scheme="dark">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AgriSync — Sistem Rantai Pasok Pertanian Terpadu</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem('color-scheme');
+      if (saved === 'light' || saved === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+        document.documentElement.dataset.theme = saved;
+      }
+    } catch {}
+  </script>
+  <meta name="theme-color" id="meta-theme-color" content="#0d261a" />
+  <title>AgriSync — Aplikasi Petani &amp; Rantai Pasok Pertanian</title>
   <meta name="description" content="AgriSync membantu petani, distributor, dan Bulog terhubung dalam satu ekosistem digital untuk ketahanan pangan yang lebih baik di Indonesia." />
-  <meta name="keywords" content="supply chain pertanian, petani digital, pupuk, Bulog, panen, AgriSync" />
+  <meta name="keywords" content="supply chain pertanian, petani digital, pupuk, Bulog, panen, AgriSync, PWA petani" />
+
+  <!-- PWA & Mobile App Icons -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AgriSync" />
 
   <!-- Preconnect for Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -33,7 +53,11 @@
           <a href="#fitur" class="nav-link" id="nav-fitur">Fitur</a>
           <a href="#cara-kerja" class="nav-link" id="nav-cara">Cara Kerja</a>
           <a href="#dampak" class="nav-link" id="nav-dampak">Dampak</a>
-          <button class="btn-primary" id="btn-masuk" onclick="showApp('petani')">Masuk Dasbor</button>
+          <button type="button" class="btn-glass btn-nav-icon" id="btn-landing-theme" onclick="toggleColorScheme()" aria-label="Ganti mode terang atau gelap" title="Mode Terang / Gelap">
+            <span class="theme-icon-sun" aria-hidden="true">☀️</span><span class="theme-icon-moon" aria-hidden="true">🌙</span>
+          </button>
+          <button type="button" class="btn-glass btn-nav-install" id="btn-landing-install" onclick="promptPwaInstall()" hidden>📲 Pasang di HP</button>
+          <button class="btn-primary" id="btn-masuk" onclick="showApp('petani')">Masuk Aplikasi</button>
         </div>
       </div>
     </nav>
@@ -289,7 +313,7 @@
         <!-- Dynamically filled by JS -->
       </nav>
 
-      <!-- Sidebar Footer: user info + logout -->
+      <!-- Sidebar Footer: theme + user info + logout -->
       <div class="sidebar-footer">
         <div class="sidebar-user" id="sidebar-user">
           <div class="user-avatar" id="user-avatar">P</div>
@@ -298,9 +322,36 @@
             <div class="user-role" id="user-role-label">—</div>
           </div>
         </div>
-        <button onclick="doLogout()" style="width:100%;margin-top:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:var(--red-400);border-radius:var(--radius-md);padding:8px;font-size:0.8rem;cursor:pointer;font-family:var(--font-body);">🚪 Keluar / Ganti Akun</button>
+        <button type="button" class="sidebar-theme-btn" id="btn-sidebar-theme" onclick="toggleColorScheme()">
+          <span class="theme-icon-sun" aria-hidden="true">☀️ Mode Terang (Sawah)</span>
+          <span class="theme-icon-moon" aria-hidden="true">🌙 Mode Gelap</span>
+        </button>
+        <button onclick="doLogout()" class="sidebar-logout-btn">🚪 Keluar / Ganti Akun</button>
       </div>
     </aside>
+
+    <!-- Mobile App Top Bar (Petani Mobile Shell + Mobile Viewports) -->
+    <header class="mobile-top-bar" id="mobile-top-bar">
+      <div class="mobile-bar-left">
+        <button type="button" class="mobile-bar-back" id="mobile-back-btn" onclick="navigateBackMobile()" aria-label="Kembali" hidden>←</button>
+        <div class="mobile-bar-titles">
+          <div class="mobile-bar-title" id="mobile-bar-title">🌾 AgriSync</div>
+          <div class="mobile-bar-subtitle" id="mobile-bar-subtitle">Aplikasi Petani</div>
+        </div>
+      </div>
+      <div class="mobile-bar-actions">
+        <button type="button" class="mobile-bar-icon-btn mobile-bar-install-btn" id="btn-top-install" onclick="promptPwaInstall()" aria-label="Pasang aplikasi ke HP" title="Pasang ke HP" hidden>📲</button>
+        <button type="button" class="mobile-bar-icon-btn" id="btn-top-theme" onclick="toggleColorScheme()" aria-label="Ganti mode terang atau gelap" title="Mode Sawah / Gelap">
+          <span class="theme-icon-sun" aria-hidden="true">☀️</span><span class="theme-icon-moon" aria-hidden="true">🌙</span>
+        </button>
+        <button type="button" class="mobile-bar-icon-btn" id="btn-top-account" onclick="openAccountFromTopBar()" aria-label="Akun dan menu" title="Akun / Keluar">👤</button>
+      </div>
+    </header>
+
+    <!-- Offline Indicator Banner -->
+    <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden>
+      📡 Mode Offline — Menampilkan data terakhir tersimpan. Perubahan baru memerlukan sinyal internet.
+    </div>
 
     <!-- App Main Content -->
     <main class="app-main" id="app-main">
@@ -308,7 +359,7 @@
     </main>
 
     <!-- Mobile Bottom Navigation Bar -->
-    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" style="display:none"></nav>
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" style="display:none" aria-label="Navigasi utama"></nav>
   </div>
 
   <!-- Floating Mobile App Simulation Toggler -->
@@ -324,16 +375,16 @@
   <script src="app.js"></script>
 
   <!-- ===== AUTH MODAL ===== -->
-  <div id="auth-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:16px">
-    <div style="background:var(--surface-card);border:1px solid var(--surface-border);border-radius:var(--radius-xl);padding:40px 36px;width:100%;max-width:440px;box-shadow:0 24px 80px rgba(0,0,0,0.5);position:relative">
+  <div id="auth-modal" class="auth-modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="auth-modal-heading">
+    <div class="auth-modal-card">
       <!-- Close -->
-      <button onclick="hideAuthModal()" style="position:absolute;top:16px;right:16px;background:none;border:none;color:var(--text-muted);font-size:1.4rem;cursor:pointer;line-height:1">✕</button>
+      <button type="button" class="auth-modal-close" onclick="hideAuthModal()" aria-label="Tutup jendela masuk">✕</button>
 
       <!-- Logo -->
-      <div style="text-align:center;margin-bottom:28px">
-        <div style="font-size:2.5rem;margin-bottom:8px">🌾</div>
-        <div style="font-family:var(--font-display);font-size:1.4rem;font-weight:700">AgriSync</div>
-        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px">Sistem Rantai Pasok Pertanian Terpadu</div>
+      <div style="text-align:center;margin-bottom:24px">
+        <div style="font-size:2.4rem;margin-bottom:6px">🌾</div>
+        <div id="auth-modal-heading" style="font-family:var(--font-display);font-size:1.35rem;font-weight:700">AgriSync</div>
+        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px">Aplikasi Petani &amp; Rantai Pasok Pertanian</div>
       </div>
 
       <!-- Tabs -->
@@ -364,7 +415,7 @@
 
       <!-- REGISTER FORM -->
       <div id="auth-register-form" style="display:none">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="auth-register-grid">
           <div class="form-group">
             <label class="form-label" for="reg-nama">Nama Lengkap *</label>
             <input type="text" class="form-input" id="reg-nama" placeholder="Nama Anda" />
@@ -396,6 +447,24 @@
         </div>
         <button class="btn-primary" id="btn-register" onclick="doRegister()" style="width:100%;padding:13px;font-size:0.95rem">Daftar Sekarang</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ===== iOS INSTALL GUIDE MODAL ===== -->
+  <div id="ios-install-modal" class="auth-modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="ios-install-heading">
+    <div class="auth-modal-card" style="max-width:400px">
+      <button type="button" class="auth-modal-close" onclick="hideIosInstallModal()" aria-label="Tutup panduan pasang aplikasi">✕</button>
+      <div style="text-align:center;margin-bottom:18px">
+        <div style="font-size:2.2rem;margin-bottom:8px">📲</div>
+        <h3 id="ios-install-heading" style="font-family:var(--font-display);font-size:1.15rem;margin-bottom:6px">Pasang AgriSync di iPhone / iPad</h3>
+        <p style="font-size:0.84rem;color:var(--text-secondary)">Supaya bisa dibuka layar penuh seperti aplikasi HP:</p>
+      </div>
+      <ol class="ios-install-steps">
+        <li>Ketuk tombol <strong>Bagikan (Share ⬆️)</strong> di bagian bawah browser Safari.</li>
+        <li>Gulir ke bawah lalu pilih <strong>Tambah ke Layar Utama (Add to Home Screen)</strong>.</li>
+        <li>Ketuk <strong>Tambah</strong> di pojok kanan atas.</li>
+      </ol>
+      <button type="button" class="btn-primary" onclick="hideIosInstallModal()" style="width:100%;margin-top:16px">Mengerti</button>
     </div>
   </div>
 

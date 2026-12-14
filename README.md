@@ -10,14 +10,14 @@ Cukup dengan satu titik GPS dan luas lahan yang diinput oleh petani, sistem seca
 
 ## ✨ Fitur Utama per Peran
 
-### 1. 👨‍🌾 Petani
-- **Registrasi & Login** berbasis role.
-- **Pendaftaran Multi-Lahan Interaktif**: Pilih lokasi sawah melalui peta **Leaflet.js** atau deteksi GPS (`navigator.geolocation`) dengan *reverse geocoding* otomatis via **Nominatim API** (mengisi kecamatan, kabupaten, dan provinsi).
-- **Siklus Tanam *One-to-Many*** (`tb_lahan` → `tb_siklus_tanam`): Satu lahan dapat menjalankan banyak siklus tanam secara berurutan; siklus yang selesai tersimpan sebagai histori panen.
-- **Kalkulasi Proyeksi Otomatis**: Menghitung tanggal panen, jadwal & kebutuhan pemupukan dasar (40% Urea pada HST +14) dan susulan (60% Urea pada HST +40), RAB pupuk, estimasi tonase panen (memperhitungkan faktor risiko iklim $\varepsilon$ per provinsi), serta estimasi pendapatan.
-- **Timeline Budidaya (9 Milestone Berbasis HST)**: Checklist interaktif dari mulai tanam hingga panen raya yang tersimpan di MySQL (`tb_timeline_checks`).
-- **Peta Toko Pupuk Terdekat & Order WhatsApp**: Menampilkan kios pupuk berdasarkan kabupaten/provinsi lahan dengan indikator stok dan tombol pesan langsung via WhatsApp (`wa.me`) berformat otomatis.
-- **Tampilan Mobile-First & Mobile Simulator**: Dilengkapi *bottom navigation bar* dan mode simulasi tampilan smartphone.
+### 1. 👨‍🌾 Petani (Mobile-First PWA)
+- **Aplikasi HP Installable (PWA)**: Bisa dipasang langsung ke layar utama Android/iOS (`manifest.webmanifest` + `sw.js`), berjalan layar penuh (*standalone*), dan mendukung cache offline untuk melihat data terakhir saat sinyal sawah lemah.
+- **Beranda Tugas Terdekat**: Kartu aksi prioritas di paling atas beranda (*Pemupukan Dasar/Susulan, Cek Hama, Panen*) dengan tombol sekali ketuk **Tandai Selesai** atau **Pesan Pupuk**.
+- **Prakiraan Cuaca Sawah (Open-Meteo)**: Menampilkan suhu, kelembapan, prakiraan 3 hari, dan saran lapangan otomatis berdasarkan koordinat GPS lahan.
+- **Input Lahan 1-Langkah & Satuan Lokal**: Pilih titik GPS sawah, masukkan luas dalam **Hektar (Ha)**, **Meter² (m²)**, **Ubin/Bata**, atau **Bahu**, serta opsi **Langsung mulai tanam sekarang** dalam satu langkah.
+- **Satuan Pupuk Karung (50 kg)**: Kebutuhan pupuk Urea ditampilkan dalam `kg` sekaligus jumlah `karung` (termasuk di pesan otomatis WhatsApp ke kios pupuk).
+- **Mode Terang Sawah (*Outdoor Light Mode*)**: Toggle tampilan Terang kontras tinggi untuk pemakaian di bawah sinar matahari sawah, Mode Gelap, atau mengikuti pengaturan HP.
+- **Navigasi 5 Tab HP + Menu Akun**: Tab bawah besar ramah sentuhan (`Beranda`, `➕ Lahan`, `Timeline`, `Toko`, `Lainnya`) dengan akses ke **Kalender**, **RAB & Laba**, **Histori**, pengaturan tema, dan tombol **Keluar**.
 
 ### 2. 🚚 Distributor Pupuk
 - **Antrian Permintaan Pupuk 45 Hari ke Depan**: Terurut otomatis berdasarkan urgensi hari kebutuhan (`Pemupukan Dasar` & `Pemupukan Susulan`).
@@ -45,8 +45,9 @@ Cukup dengan satu titik GPS dan luas lahan yang diinput oleh petani, sistem seca
 
 | Komponen | Teknologi |
 |---|---|
-| **Frontend** | HTML5, CSS3 (*Dark Glassmorphism*, *Mobile-Responsive*), Vanilla JavaScript |
-| **Peta & Geolocation** | Leaflet.js `1.9.4`, CartoDB Dark Tiles, OpenStreetMap Nominatim (*Reverse Geocoding*) |
+| **Frontend** | HTML5, CSS3 (*Dark/Light Mode*, *Mobile-First PWA Shell*), Vanilla JavaScript |
+| **PWA & Offline** | Web App Manifest (`manifest.webmanifest`), Service Worker (`sw.js`), `Cache Storage` |
+| **Peta & Cuaca** | Leaflet.js `1.9.4`, CartoDB Voyager/Dark Tiles, OpenStreetMap Nominatim, Open-Meteo Weather API |
 | **Tipografi** | Google Fonts (`Inter`, `Space Grotesk`) |
 | **Backend API** | Node.js, Express.js (`^4.18.2`), `cors`, `dotenv`, `nodemon` (dev) |
 | **Database** | MySQL (`mysql2` `^3.6.0`) dengan relasi foreign key (`ON DELETE CASCADE`) |
@@ -67,10 +68,13 @@ Cukup dengan satu titik GPS dan luas lahan yang diinput oleh petani, sistem seca
 
 ```text
 sistem-supply-chain-petani/
-├── server.js                    # Express API server & static file server (port 3000)
-├── index.html                   # Halaman utama (Landing Page, Auth Modal, & Dashboard)
-├── app.js                       # Logika frontend, peta Leaflet, & interaksi API
-├── style.css                    # Styling UI (dark theme, glassmorphism, mobile simulator)
+├── server.js                    # Express API server & static file server (0.0.0.0:3000)
+├── index.html                   # Halaman utama (Landing Page, Mobile Top Bar, Auth Modal)
+├── app.js                       # Logika frontend, PWA, cuaca sawah, peta Leaflet, & API
+├── style.css                    # Styling UI (Mode Sawah Terang/Gelap & Mobile App Shell)
+├── manifest.webmanifest         # Konfigurasi install PWA ke layar utama HP
+├── sw.js                        # Service Worker untuk cache shell & fallback data offline
+├── icons/                       # Ikon aplikasi HP (192px, 512px, maskable, apple-touch, SVG)
 ├── schema.sql                   # Skema & seed data MySQL (database agrisync)
 ├── package.json                 # Konfigurasi & dependensi Node.js
 ├── .env.example                 # Template konfigurasi environment database
@@ -131,9 +135,10 @@ sistem-supply-chain-petani/
      npm start
      ```
 
-6. **Buka aplikasi di browser**
-   Server Express di `server.js` langsung melayani antarmuka web statis sekaligus endpoint API pada port `3000`:
-   - Web & Server: `http://localhost:3000`
+6. **Buka aplikasi di laptop atau HP (Wi-Fi yang sama)**
+   Server Express di `server.js` mendengarkan di `0.0.0.0:3000` dan langsung melayani frontend PWA sekaligus endpoint API `/api`:
+   - Laptop: `http://localhost:3000`
+   - HP (lewat jaringan Wi-Fi sama): lihat alamat `HP / LAN: http://<IP-Laptop>:3000` yang tampil di terminal saat server dijalankan, lalu ketuk **"Pasang di HP"** atau **Add to Home Screen** di browser HP.
    - Health Check API: `http://localhost:3000/api/ping`
 
 ---
