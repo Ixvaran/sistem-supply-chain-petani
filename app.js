@@ -112,6 +112,12 @@ function formatKarungShort(kg) {
     : `${karung.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} krg`;
 }
 
+function formatWaNumber(hp) {
+  const digits = String(hp || '').replace(/\D/g, '');
+  if (!digits) return '';
+  return digits.startsWith('0') ? '62' + digits.slice(1) : digits;
+}
+
 // =============================================
 // SECTION 3B: THEME CONTROLLER (LIGHT / DARK)
 // =============================================
@@ -967,7 +973,7 @@ async function loadTokoTerdekat(p) {
         `  - Pemupukan Dasar (H+14): ${formatKarung(p.pupuk_1)}\n` +
         `  - Pemupukan Susulan (H+40): ${formatKarung(p.pupuk_2)}\n\n` +
         `Apakah stok Urea tersedia? Terima kasih.`;
-      return `https://wa.me/${toko.no_hp.replace(/\D/g,'')}?text=${encodeURIComponent(txt)}`;
+      return `https://wa.me/${formatWaNumber(toko.no_hp)}?text=${encodeURIComponent(txt)}`;
     };
 
     container.innerHTML = tokoList.map(toko => {
@@ -1055,7 +1061,7 @@ async function loadTokoTerdekat(p) {
         });
 
         const waUrl = t.no_hp
-          ? `https://wa.me/${t.no_hp.replace(/\D/g,'')}?text=${encodeURIComponent(
+          ? `https://wa.me/${formatWaNumber(t.no_hp)}?text=${encodeURIComponent(
               `Halo ${t.nama_toko}, saya ingin memesan pupuk Urea:\n• Lahan: ${p.nama_lahan}\n• Total: ${p.kebutuhan_pupuk.toLocaleString('id')} kg\nApakah stok tersedia?`
             )}`
           : null;
@@ -1861,10 +1867,10 @@ const VIEW_RENDERERS = {
                 const stokLabel = stokCukup ? '✅ Stok Cukup' : stokTerbatas ? '⚠️ Terbatas' : '❌ Habis';
 
                 const waMsg = lahanAktif
-                  ? `https://wa.me/${toko.no_hp?.replace(/\D/g,'')}?text=${encodeURIComponent(
+                  ? `https://wa.me/${formatWaNumber(toko.no_hp)}?text=${encodeURIComponent(
                       `Halo ${toko.nama_toko}, saya ingin pesan Urea:\n• Varietas: ${lahanAktif.varietas?.nama_padi}\n• Luas: ${lahanAktif.luas_ha} Ha\n• Total: ${formatKarung(lahanAktif.kebutuhan_pupuk || 0)}\n  - Dasar (H+14): ${formatKarung(lahanAktif.pupuk_1 || 0)}\n  - Susulan (H+40): ${formatKarung(lahanAktif.pupuk_2 || 0)}\nApakah stok tersedia? Terima kasih.`
                     )}`
-                  : `https://wa.me/${toko.no_hp?.replace(/\D/g,'')}`;
+                  : `https://wa.me/${formatWaNumber(toko.no_hp)}`;
 
                 return `<div class="toko-peta-item" data-stok="${stokCukup ? 'cukup' : stokTerbatas ? 'terbatas' : 'habis'}"
                     style="display:flex;align-items:center;gap:12px;padding:12px 14px;flex-wrap:wrap;
@@ -2068,7 +2074,7 @@ const VIEW_RENDERERS = {
                         <span style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.15);color:#a5b4fc;padding:3px 8px;border-radius:6px">
                           📅 Susulan (H+40): <strong>${n.pupuk_susulan_kg.toLocaleString('id')} kg</strong> — ${formatDate(n.tgl_pupuk_2)}
                         </span>
-                        ${n.no_hp ? `<a href="https://wa.me/${n.no_hp.replace(/\D/g,'')}" target="_blank"
+                        ${n.no_hp ? `<a href="https://wa.me/${formatWaNumber(n.no_hp)}" target="_blank"
                           style="background:rgba(37,211,102,0.1);border:1px solid rgba(37,211,102,0.2);color:#25d366;padding:3px 8px;border-radius:6px;text-decoration:none">
                           💬 WA Petani
                         </a>` : ''}
@@ -2562,7 +2568,7 @@ async function initTokoMap() {
     });
 
     const waMsg = lahanAktif && toko.no_hp
-      ? `https://wa.me/${toko.no_hp.replace(/\D/g,'')}?text=${encodeURIComponent(
+      ? `https://wa.me/${formatWaNumber(toko.no_hp)}?text=${encodeURIComponent(
           `Halo ${toko.nama_toko}, saya ingin pesan Urea:\n• Varietas: ${lahanAktif.varietas?.nama_padi}\n• Luas: ${lahanAktif.luas_ha} Ha\n• Total: ${(lahanAktif.kebutuhan_pupuk||0).toLocaleString('id')} kg\n  - Dasar: ${(lahanAktif.pupuk_1||0).toLocaleString('id')} kg\n  - Susulan: ${(lahanAktif.pupuk_2||0).toLocaleString('id')} kg\nApakah stok tersedia?`
         )}`
       : null;

@@ -139,34 +139,16 @@ CREATE TABLE IF NOT EXISTS tb_toko (
   created_at   TIMESTAMP      DEFAULT CURRENT_TIMESTAMP
 );
 
--- Seed data: Toko pupuk demo di berbagai kabupaten
+-- Seed data: Toko pupuk dummy khusus wilayah Semarang
+DELETE FROM tb_toko WHERE id_toko LIKE 'TK%';
 INSERT INTO tb_toko (id_toko, nama_toko, alamat, kecamatan, kabupaten, provinsi, lat, lng, stok_urea_kg, stok_npk_kg, no_hp, jam_buka) VALUES
--- Bogor
-('TK01', 'Kios Pupuk Mandiri Bogor',   'Jl. Raya Caringin No. 12',  'Caringin',      'Bogor',             'Jawa Barat', -6.7011, 106.8271, 8500,  4200, '08111234501', '06:30 – 17:00'),
-('TK02', 'UD Subur Makmur',            'Jl. Pasar Anyar Blok B5',   'Bogor Tengah',  'Bogor',             'Jawa Barat', -6.5971, 106.7960, 12000, 6500, '08111234502', '07:00 – 16:00'),
-('TK03', 'Toko Agro Sejahtera',        'Jl. Cibinong Raya KM 3',    'Cibinong',      'Bogor',             'Jawa Barat', -6.4834, 106.8616, 5000,  2800, '08111234503', '07:00 – 17:30'),
--- Bandung
-('TK04', 'CV Pupuk Tani Jaya Bandung', 'Jl. Soekarno Hatta No. 77', 'Buah Batu',     'Bandung',           'Jawa Barat', -6.9439, 107.6601, 18000, 9000, '08222345601', '06:00 – 18:00'),
-('TK05', 'Kios Pertanian Harapan',     'Jl. Raya Banjaran KM 12',   'Banjaran',      'Bandung',           'Jawa Barat', -7.0436, 107.5878, 7500,  3500, '08222345602', '07:00 – 16:30'),
-('TK06', 'UD Mitra Tani Bandung',      'Pasar Induk Gedebage Blok G','Rancasari',     'Bandung',           'Jawa Barat', -6.9357, 107.7007, 22000, 10000,'08222345603', '05:30 – 16:00'),
--- Bandung Barat
-('TK07', 'Toko Pupuk Pak Haji Dadang', 'Jl. Raya Padalarang No. 34','Padalarang',    'Bandung Barat',     'Jawa Barat', -6.8416, 107.5138, 6000,  2000, '08333456701', '07:00 – 17:00'),
--- Cianjur
-('TK08', 'Kios Agri Mandiri Cianjur',  'Jl. Arif Rahman Hakim No.5','Cianjur',       'Cianjur',           'Jawa Barat', -6.8183, 107.1390, 9000,  4500, '08444567801', '07:00 – 16:00'),
--- Karawang
-('TK09', 'PT Pupuk Lumbung Padi',      'Jl. Interchange Karawang',  'Karawang Barat','Karawang',          'Jawa Barat', -6.3122, 107.2989, 35000, 15000,'08555678901', '06:00 – 18:00'),
-('TK10', 'Kios Tani Subur Karawang',   'Pasar Johar Blok P No. 14', 'Karawang Timur','Karawang',          'Jawa Barat', -6.3016, 107.3512, 15000, 7000, '08555678902', '06:30 – 17:00'),
--- Semarang
-('TK11', 'UD Tani Makmur Semarang',    'Jl. Majapahit No. 45',      'Pedurungan',    'Semarang',          'Jawa Tengah',-7.0051, 110.4381, 11000, 5500, '08666789011', '07:00 – 17:00'),
--- Surakarta / Solo
-('TK12', 'Kios Pupuk Berkah Solo',     'Jl. Ring Road Utara No. 8', 'Banjarsari',    'Surakarta',         'Jawa Tengah',-7.5360, 110.8227, 8000,  3500, '08777890121', '07:00 – 16:30'),
--- Malang
-('TK13', 'CV Agro Input Malang',       'Jl. Raya Kepanjen KM 5',    'Kepanjen',      'Malang',            'Jawa Timur', -8.1294, 112.5664, 14000, 6800, '08888901231', '06:30 – 17:30'),
--- Bali
-('TK14', 'Kios Pertanian Bali Hijau',  'Jl. Ngurah Rai Bypass No.3','Denpasar Timur','Denpasar',          'Bali',       -8.6705, 115.2126, 4500,  2000, '08999012341', '07:00 – 15:00'),
--- Jakarta Selatan
-('TK15', 'Toko Pupuk Agro Capital',    'Jl. RS Fatmawati No. 12',   'Cilandak',      'Jakarta Selatan',   'DKI Jakarta',-6.2936, 106.7975, 3000,  1500, '08100123451', '08:00 – 17:00')
-ON DUPLICATE KEY UPDATE nama_toko = VALUES(nama_toko), stok_urea_kg = VALUES(stok_urea_kg);
+('SMG01', 'Kios Pupuk Tani Makmur',   'Jl. Majapahit No. 45',        'Pedurungan',    'Semarang', 'Jawa Tengah', -7.0051, 110.4648, 12000, 6000, '087742229257', '07:00 – 17:00'),
+('SMG02', 'UD Subur Banyumanik',       'Jl. Setiabudi No. 88',        'Banyumanik',    'Semarang', 'Jawa Tengah', -7.0642, 110.4150, 15000, 7500, '087742229257', '06:30 – 17:00'),
+('SMG03', 'Toko Agro Tembalang',       'Jl. Prof. Soedarto No. 14',   'Tembalang',     'Semarang', 'Jawa Tengah', -7.0558, 110.4408, 9500,  4500, '087742229257', '07:00 – 17:30'),
+('SMG04', 'Kios Harapan Gunungpati',   'Jl. Raya Sekaran No. 21',     'Gunungpati',    'Semarang', 'Jawa Tengah', -7.0942, 110.3886, 18000, 8500, '087742229257', '06:00 – 16:30'),
+('SMG05', 'CV Mitra Tani Mijen',       'Jl. Raya Mijen KM 5',         'Mijen',         'Semarang', 'Jawa Tengah', -7.0628, 110.3125, 20000, 9000, '087742229257', '06:30 – 17:00'),
+('SMG06', 'Kios Berkah Ungaran',       'Jl. Diponegoro No. 52',       'Ungaran Barat', 'Semarang', 'Jawa Tengah', -7.1391, 110.4050, 14000, 6500, '087742229257', '07:00 – 17:00')
+ON DUPLICATE KEY UPDATE nama_toko = VALUES(nama_toko), no_hp = VALUES(no_hp), stok_urea_kg = VALUES(stok_urea_kg);
 
 -- =============================================
 -- SELESAI — Verifikasi
