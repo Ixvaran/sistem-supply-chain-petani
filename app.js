@@ -133,9 +133,7 @@ function getResolvedColorScheme() {
 }
 
 function getMapTileUrl() {
-  return getResolvedColorScheme() === 'light'
-    ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
-    : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+  return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 }
 
 function refreshActiveMapTiles() {
@@ -150,7 +148,7 @@ function refreshActiveMapTiles() {
       }
     });
     if (!swapped) {
-      L.tileLayer(tileUrl, { attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(mapObj);
+      L.tileLayer(tileUrl, { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(mapObj);
     }
   };
   swapLayer(leafletMap);
@@ -524,7 +522,7 @@ const ROLE_CONFIG = {
     ],
     mobileTabs: [
       { id:'dashboard', icon:'🏠', label:'Beranda' },
-      { id:'input',     icon:'➕', label:'Lahan', primary: true },
+      { id:'input',     icon:'+',  label:'Lahan', primary: true },
       { id:'timeline',  icon:'🕐', label:'Timeline' },
       { id:'toko_peta', icon:'🏪', label:'Toko' },
       { id:'menu',      icon:'☰',  label:'Lainnya' },
@@ -924,9 +922,8 @@ async function loadTokoTerdekat(p) {
       mapEl._leaflet_map = map;
 
       L.tileLayer(getMapTileUrl(), {
-        attribution: '© OpenStreetMap © CARTO',
-        subdomains: 'abcd',
-        maxZoom: 20
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
       }).addTo(map);
 
       // Marker Lahan Petani (Biru)
@@ -1785,12 +1782,13 @@ const VIEW_RENDERERS = {
     toko_peta: async () => {
       const lahanList = await apiGet(`/lahan/${currentUser.id_user}`);
       const lahanAktif = lahanList.find(l => l.status !== 'kosong');
-      const kabupaten  = lahanAktif?.kabupaten || '';
-      const provinsi   = lahanAktif?.provinsi  || '';
+      const kabupaten  = lahanAktif?.kabupaten || currentUser?.kabupaten || '';
+      const provinsi   = lahanAktif?.provinsi  || currentUser?.provinsi  || '';
 
-      const encodedKab = encodeURIComponent(kabupaten);
-      const encodedProv = encodeURIComponent(provinsi);
-      const tokoList = await apiGet(`/toko/${encodedKab}?provinsi=${encodedProv}`).catch(() => []);
+      const tokoPath = kabupaten
+        ? `/toko/${encodeURIComponent(kabupaten)}?provinsi=${encodeURIComponent(provinsi)}`
+        : '/toko/all';
+      const tokoList = await apiGet(tokoPath).catch(() => []);
 
       return `
         <div class="app-header">
@@ -2502,15 +2500,24 @@ async function initTokoMap() {
     (await apiGet(`/lahan/${currentUser?.id_user}`).catch(() => []));
   const lahanAktif = lahanList.find(l => l.status !== 'kosong');
 
+  // Ambil toko dulu supaya jika belum ada lahan aktif, peta bisa berpusat ke toko terdekat
+  const kabupaten = lahanAktif?.kabupaten || currentUser?.kabupaten || '';
+  const provinsi  = lahanAktif?.provinsi  || currentUser?.provinsi  || '';
+  const tokoPath  = kabupaten
+    ? `/toko/${encodeURIComponent(kabupaten)}?provinsi=${encodeURIComponent(provinsi)}`
+    : '/toko/all';
+  const tokoList  = await apiGet(tokoPath).catch(() => []);
+
   // Tentukan koordinat pusat peta
-  const centerLat = lahanAktif?.lat ? parseFloat(lahanAktif.lat) : -7.0;
-  const centerLng = lahanAktif?.lng ? parseFloat(lahanAktif.lng) : 107.6;
+  const firstTokoWithCoord = tokoList.find(t => t.lat && t.lng);
+  const centerLat = lahanAktif?.lat ? parseFloat(lahanAktif.lat) : (firstTokoWithCoord ? parseFloat(firstTokoWithCoord.lat) : -6.9175);
+  const centerLng = lahanAktif?.lng ? parseFloat(lahanAktif.lng) : (firstTokoWithCoord ? parseFloat(firstTokoWithCoord.lng) : 107.6191);
 
   // Init peta (destroy dulu kalau ada)
   if (leafletMap) { leafletMap.remove(); leafletMap = null; }
   leafletMap = L.map('leaflet-map').setView([centerLat, centerLng], 10);
   L.tileLayer(getMapTileUrl(), {
-    attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd', maxZoom: 20,
+    attribution: '© OpenStreetMap contributors', maxZoom: 19,
   }).addTo(leafletMap);
 
   // Marker lahan petani (biru, titik ini ladang saya)
@@ -2526,14 +2533,10 @@ async function initTokoMap() {
       .bindPopup(`<div style="font-family:'Inter',sans-serif;font-size:0.83rem">
         <strong style="color:#60a5fa">📍 Lahan Saya</strong><br>
         ${lahanAktif.nama_lahan}<br>
-        <span style="color:#64748b">${lahanAktif.kabupaten}</span>
+        <span style="color:var(--text-muted)">${lahanAktif.kabupaten}</span>
       </div>`);
   }
 
-  // Ambil toko dan plot marker
-  const kabupaten = encodeURIComponent(lahanAktif?.kabupaten || '');
-  const provinsi  = encodeURIComponent(lahanAktif?.provinsi  || '');
-  const tokoList  = await apiGet(`/toko/${kabupaten}?provinsi=${provinsi}`).catch(() => []);
   const butuhTotal = lahanAktif?.kebutuhan_pupuk || 0;
 
   window._tokoMapMarkers = [];
@@ -2798,7 +2801,7 @@ function initMap(lat = -6.9175, lng = 107.6191, zoom = 10, isInputMode = false) 
 
   leafletMap = L.map('leaflet-map').setView([lat, lng], zoom);
   L.tileLayer(getMapTileUrl(), {
-    attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd', maxZoom: 20,
+    attribution: '© OpenStreetMap contributors', maxZoom: 19,
   }).addTo(leafletMap);
 
   if (isInputMode) {

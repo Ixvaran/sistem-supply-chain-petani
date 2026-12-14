@@ -2642,12 +2642,47 @@ body.petani-mobile-shell .form-card {
   padding: 18px 14px;
   border-radius: var(--radius-md);
   margin-bottom: 16px;
+  overflow: hidden;
 }
 
 body.petani-mobile-shell .form-grid {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   margin-bottom: 16px;
+}
+
+.form-group,
+.form-card,
+.tanam-toggle-card,
+.area-convert-readout,
+.live-preview-box {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.form-input,
+.form-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* OpenStreetMap tiles: dark filter in Dark Mode, natural in Light Mode */
+.leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not(:has(> head > meta[name="color-scheme"][content="dark"])) .leaflet-tile-pane {
+    filter: none;
+  }
+}
+
+:root[data-theme="light"] .leaflet-tile-pane,
+:root:has(> head > meta[name="color-scheme"][content="light"]) .leaflet-tile-pane {
+  filter: none;
 }
 
 body.petani-mobile-shell .lahan-card-grid {
@@ -2687,13 +2722,20 @@ body.petani-mobile-shell .mobile-bottom-nav {
 }
 
 .mobile-nav-item-primary {
-  background: rgba(34, 197, 94, 0.14);
+  background: rgba(34, 197, 94, 0.1);
   color: var(--green-300);
-  border: 1px solid rgba(34, 197, 94, 0.35);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+}
+
+.mobile-nav-item-primary .mobile-nav-icon {
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .mobile-nav-item-primary.active {
   background: var(--green-400);
+  border-color: var(--green-400);
   color: #062113;
 }
 
@@ -3133,8 +3175,15 @@ body.petani-mobile-shell .histori-kpi-grid {
 
 .area-input-row {
   display: grid;
-  grid-template-columns: 1fr 145px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 132px);
   gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.area-input-row > * {
+  min-width: 0;
+  width: 100%;
 }
 
 .area-convert-readout {
@@ -3182,10 +3231,14 @@ body.petani-mobile-shell .histori-kpi-grid {
 
 .live-preview-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
   margin-top: 8px;
   font-size: 0.8rem;
+}
+
+.live-preview-grid > * {
+  min-width: 0;
 }
 
 /* Petani Menu / Akun View */

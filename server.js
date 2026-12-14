@@ -807,6 +807,47 @@ app.get('/api/timeline-checks/:id_siklus', async (req, res) => {
 });
 
 // =============================================
+// TOKO PUPUK — Semua toko (admin/distributor/fallback)
+// GET /api/toko/all
+// =============================================
+app.get('/api/toko/all', async (_req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT * FROM tb_toko WHERE is_aktif = TRUE ORDER BY provinsi, kabupaten, nama_toko`
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// =============================================
+// TOKO PUPUK — Fallback tanpa kabupaten
+// GET /api/toko
+// =============================================
+app.get('/api/toko', async (req, res) => {
+  const provinsi = req.query.provinsi || '';
+  try {
+    let rows = [];
+    if (provinsi) {
+      [rows] = await pool.query(
+        `SELECT * FROM tb_toko WHERE provinsi = ? AND is_aktif = TRUE ORDER BY stok_urea_kg DESC LIMIT 10`,
+        [provinsi]
+      );
+    }
+    if (!rows.length) {
+      [rows] = await pool.query(
+        `SELECT * FROM tb_toko WHERE is_aktif = TRUE ORDER BY stok_urea_kg DESC LIMIT 10`
+      );
+    }
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// =============================================
 // TOKO PUPUK — Ambil toko pupuk berdasarkan kabupaten lahan
 // GET /api/toko/:kabupaten
 // Fallback: jika tidak ada di kabupaten, ambil yang se-provinsi
@@ -845,21 +886,6 @@ app.get('/api/toko/:kabupaten', async (req, res) => {
     res.json(rows);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// =============================================
-// TOKO PUPUK — Semua toko (admin/distributor)
-// GET /api/toko/all
-// =============================================
-app.get('/api/toko/all', async (_req, res) => {
-  try {
-    const [rows] = await pool.query(
-      `SELECT * FROM tb_toko WHERE is_aktif = TRUE ORDER BY provinsi, kabupaten, nama_toko`
-    );
-    res.json(rows);
-  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
