@@ -13,18 +13,186 @@ const app  = express();
 const PORT = process.env.PORT || 3000;
 
 // =============================================
-// DATABASE CONNECTION
-// Sesuaikan user/password MySQL Anda di sini
+// DATABASE CONNECTION (Local MySQL / Railway Cloud MySQL)
 // =============================================
-const pool = mysql.createPool({
-  host:             process.env.DB_HOST || 'localhost',
-  user:             process.env.DB_USER || 'root',
-  password:         process.env.DB_PASS || '',          // ← ganti password MySQL Anda
-  database:         process.env.DB_NAME || 'agrisync',
-  waitForConnections: true,
-  connectionLimit:  10,
-  timezone:         '+07:00',
-});
+function buildDbConfig() {
+  const urlStr = process.env.DATABASE_URL || process.env.MYSQL_PUBLIC_URL || process.env.MYSQL_URL;
+  if (urlStr) {
+    const u = new URL(urlStr);
+    return {
+      host:               u.hostname,
+      port:               parseInt(u.port || '3306', 10),
+      user:               decodeURIComponent(u.username || 'root'),
+      password:           decodeURIComponent(u.password || ''),
+      database:           u.pathname.replace(/^\//, '') || 'railway',
+      waitForConnections: true,
+      connectionLimit:    5,
+      timezone:           '+07:00',
+    };
+  }
+  return {
+    host:               process.env.DB_HOST || process.env.MYSQLHOST || 'localhost',
+    port:               parseInt(process.env.DB_PORT || process.env.MYSQLPORT || '3306', 10),
+    user:               process.env.DB_USER || process.env.MYSQLUSER || 'root',
+    password:           process.env.DB_PASS ?? process.env.MYSQLPASSWORD ?? '',
+    database:           process.env.DB_NAME || process.env.MYSQLDATABASE || 'agrisync',
+    waitForConnections: true,
+    connectionLimit:    5,
+    timezone:           '+07:00',
+  };
+}
+
+const pool = mysql.createPool(buildDbConfig());
+
+let schemaReadyPromise = null;
+
+function ensureSchema() {
+  if (schemaReadyPromise) return schemaReadyPromise;
+  schemaReadyPromise = (async () => {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS tb_varietas (
+        id_varietas    VARCHAR(10)  PRIMARY KEY,
+        nama_padi      VARCHAR(100) NOT NULL,
+        umur_panen     INT          NOT NULL,
+        potensi_ha     DECIMAL(5,2) NOT NULL,
+        kebutuhan_urea INT          NOT NULL,
+        created_at     TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await pool.query(`
+      INSERT INTO tb_varietas (id_varietas, nama_padi, umur_panen, potensi_ha, kebutuhan_urea) VALUES
+      ('V01', 'Ciherang',        116, 6.5, 200),
+      ('V02', 'IR64',            115, 5.0, 180),
+      ('V03', 'Mekongga',        116, 6.0, 190),
+      ('V04', 'Inpari 32',       110, 6.8, 210),
+      ('V05', 'Rojolele',        155, 4.5, 160),
+      ('V06', 'Mentik Wangi',    120, 5.2, 175),
+      ('V07', 'Pandan Wangi',    135, 5.8, 185),
+      ('V08', 'Situ Patenggang', 112, 5.5, 195)
+      ON DUPLICATE KEY UPDATE nama_padi = VALUES(nama_padi)
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS tb_users (
+        id_user    VARCHAR(20)  PRIMARY KEY,
+        nama       VARCHAR(100) NOT NULL,
+        username   VARCHAR(50)  UNIQUE NOT NULL,
+        password   VARCHAR(255) NOT NULL,
+        role       ENUM('petani','distributor','bulog','bank') DEFAULT 'petani',
+        no_hp      VARCHAR(20)  DEFAULT '',
+        kecamatan  VARCHAR(100) DEFAULT '',
+        kabupaten  VARCHAR(100) DEFAULT '',
+        provinsi   VARCHAR(100) DEFAULT '',
+        created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await pool.query(`
+      INSERT INTO tb_users (id_user, nama, username, password, role, kecamatan, kabupaten, provinsi) VALUES
+      ('SYS01', 'BULOG Divisi Regional', 'bulog',       'bulog123',  'bulog',       'Pusat',        'Jakarta Selatan', 'DKI Jakarta'),
+      ('SYS02', 'PT Pupuk Nusantara',    'distributor', 'dist123',   'distributor', 'Kota Bandung', 'Bandung',         'Jawa Barat'),
+      ('SYS03', 'BRI KUR Pertanian',     'bank',        'bank123',   'bank',        'Kota Bandung', 'Bandung',         'Jawa Barat'),
+      ('SYS04', 'Pak Tani (Demo)',       'petani',      'petani123', 'petani',      'Caringin',     'Bogor',           'Jawa Barat')
+      ON DUPLICATE KEY UPDATE nama = VALUES(nama)
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS tb_lahan (
+        id_lahan   VARCHAR(20)   PRIMARY KEY,
+        id_petani  VARCHAR(20)   NOT NULL,
+        nama_lahan VARCHAR(100)  NOT NULL DEFAULT 'Sawah Baru',
+        lat        DECIMAL(10,6) NOT NULL,
+        lng        DECIMAL(10,6) NOT NULL,
+        luas_ha    DECIMAL(8,2)  NOT NULL,
+        kecamatan  VARCHAR(100)  DEFAULT '',
+        kabupaten  VARCHAR(100)  DEFAULT '',
+        provinsi   VARCHAR(100)  DEFAULT '',
+        created_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (id_petani) REFERENCES tb_users(id_user) ON DELETE CASCADE
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS tb_siklus_tanam (
+        id_siklus     VARCHAR(20) PRIMARY KEY,
+        id_lahan      VARCHAR(20) NOT NULL,
+        id_varietas   VARCHAR(10) NOT NULL,
+        tgl_tanam     DATE        NOT NULL,
+        status_siklus ENUM('aktif','selesai') DEFAULT 'aktif',
+        created_at    TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (id_lahan)    REFERENCES tb_lahan(id_lahan) ON DELETE CASCADE,
+        FOREIGN KEY (id_varietas) REFERENCES tb_varietas(id_varietas)
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS tb_timeline_checks (
+        id         INT AUTO_INCREMENT PRIMARY KEY,
+        id_siklus  VARCHAR(20) NOT NULL,
+        event_key  VARCHAR(50) NOT NULL,
+        checked    BOOLEAN     DEFAULT FALSE,
+        checked_at TIMESTAMP   NULL,
+        UNIQUE KEY uq_siklus_event (id_siklus, event_key),
+        FOREIGN KEY (id_siklus) REFERENCES tb_siklus_tanam(id_siklus) ON DELETE CASCADE
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS tb_logistik (
+        id_logistik VARCHAR(20)   PRIMARY KEY,
+        id_siklus   VARCHAR(20)   NOT NULL,
+        jenis_pupuk VARCHAR(50)   DEFAULT 'Urea',
+        tonase_kg   DECIMAL(10,2) NOT NULL,
+        tgl_kirim   DATE          NULL,
+        status      ENUM('terjadwal','terkirim','batal') DEFAULT 'terjadwal',
+        catatan     TEXT          NULL,
+        created_at  TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (id_siklus) REFERENCES tb_siklus_tanam(id_siklus) ON DELETE CASCADE
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS tb_toko (
+        id_toko      VARCHAR(20)   PRIMARY KEY,
+        nama_toko    VARCHAR(150)  NOT NULL,
+        alamat       VARCHAR(255)  DEFAULT '',
+        kecamatan    VARCHAR(100)  DEFAULT '',
+        kabupaten    VARCHAR(100)  NOT NULL,
+        provinsi     VARCHAR(100)  DEFAULT '',
+        lat          DECIMAL(10,6) NULL,
+        lng          DECIMAL(10,6) NULL,
+        stok_urea_kg INT           DEFAULT 0,
+        stok_npk_kg  INT           DEFAULT 0,
+        no_hp        VARCHAR(25)   DEFAULT '',
+        jam_buka     VARCHAR(50)   DEFAULT '07:00 – 17:00',
+        is_aktif     BOOLEAN       DEFAULT TRUE,
+        created_at   TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await pool.query(`
+      INSERT INTO tb_toko (id_toko, nama_toko, alamat, kecamatan, kabupaten, provinsi, lat, lng, stok_urea_kg, stok_npk_kg, no_hp, jam_buka) VALUES
+      ('TK01', 'Kios Pupuk Mandiri Bogor',   'Jl. Raya Caringin No. 12',    'Caringin',       'Bogor',           'Jawa Barat',  -6.7011, 106.8271, 8500,  4200,  '08111234501', '06:30 – 17:00'),
+      ('TK02', 'UD Subur Makmur',            'Jl. Pasar Anyar Blok B5',     'Bogor Tengah',   'Bogor',           'Jawa Barat',  -6.5971, 106.7960, 12000, 6500,  '08111234502', '07:00 – 16:00'),
+      ('TK03', 'Toko Agro Sejahtera',        'Jl. Cibinong Raya KM 3',      'Cibinong',       'Bogor',           'Jawa Barat',  -6.4834, 106.8616, 5000,  2800,  '08111234503', '07:00 – 17:30'),
+      ('TK04', 'CV Pupuk Tani Jaya Bandung', 'Jl. Soekarno Hatta No. 77',   'Buah Batu',      'Bandung',         'Jawa Barat',  -6.9439, 107.6601, 18000, 9000,  '08222345601', '06:00 – 18:00'),
+      ('TK05', 'Kios Pertanian Harapan',     'Jl. Raya Banjaran KM 12',     'Banjaran',       'Bandung',         'Jawa Barat',  -7.0436, 107.5878, 7500,  3500,  '08222345602', '07:00 – 16:30'),
+      ('TK06', 'UD Mitra Tani Bandung',      'Pasar Induk Gedebage Blok G', 'Rancasari',      'Bandung',         'Jawa Barat',  -6.9357, 107.7007, 22000, 10000, '08222345603', '05:30 – 16:00'),
+      ('TK07', 'Toko Pupuk Pak Haji Dadang', 'Jl. Raya Padalarang No. 34',  'Padalarang',     'Bandung Barat',   'Jawa Barat',  -6.8416, 107.5138, 6000,  2000,  '08333456701', '07:00 – 17:00'),
+      ('TK08', 'Kios Agri Mandiri Cianjur',  'Jl. Arif Rahman Hakim No.5',  'Cianjur',        'Cianjur',         'Jawa Barat',  -6.8183, 107.1390, 9000,  4500,  '08444567801', '07:00 – 16:00'),
+      ('TK09', 'PT Pupuk Lumbung Padi',      'Jl. Interchange Karawang',    'Karawang Barat', 'Karawang',        'Jawa Barat',  -6.3122, 107.2989, 35000, 15000, '08555678901', '06:00 – 18:00'),
+      ('TK10', 'Kios Tani Subur Karawang',   'Pasar Johar Blok P No. 14',   'Karawang Timur', 'Karawang',        'Jawa Barat',  -6.3016, 107.3512, 15000, 7000,  '08555678902', '06:30 – 17:00'),
+      ('TK11', 'UD Tani Makmur Semarang',    'Jl. Majapahit No. 45',        'Pedurungan',     'Semarang',        'Jawa Tengah', -7.0051, 110.4381, 11000, 5500,  '08666789011', '07:00 – 17:00'),
+      ('TK12', 'Kios Pupuk Berkah Solo',     'Jl. Ring Road Utara No. 8',   'Banjarsari',     'Surakarta',       'Jawa Tengah', -7.5360, 110.8227, 8000,  3500,  '08777890121', '07:00 – 16:30'),
+      ('TK13', 'CV Agro Input Malang',       'Jl. Raya Kepanjen KM 5',      'Kepanjen',       'Malang',          'Jawa Timur',  -8.1294, 112.5664, 14000, 6800,  '08888901231', '06:30 – 17:30'),
+      ('TK14', 'Kios Pertanian Bali Hijau',  'Jl. Ngurah Rai Bypass No.3',  'Denpasar Timur', 'Denpasar',        'Bali',        -8.6705, 115.2126, 4500,  2000,  '08999012341', '07:00 – 15:00'),
+      ('TK15', 'Toko Pupuk Agro Capital',    'Jl. RS Fatmawati No. 12',     'Cilandak',       'Jakarta Selatan', 'DKI Jakarta', -6.2936, 106.7975, 3000,  1500,  '08100123451', '08:00 – 17:00')
+      ON DUPLICATE KEY UPDATE nama_toko = VALUES(nama_toko), stok_urea_kg = VALUES(stok_urea_kg)
+    `);
+  })().catch(err => {
+    schemaReadyPromise = null;
+    throw err;
+  });
+  return schemaReadyPromise;
+}
 
 // =============================================
 // MIDDLEWARE
@@ -47,6 +215,18 @@ app.use(express.static(__dirname));
 app.use((req, _res, next) => {
   console.log(`${new Date().toLocaleTimeString('id-ID')} ${req.method} ${req.path}`);
   next();
+});
+
+// Ensure MySQL schema & seed data exist before serving API endpoints
+app.use('/api', async (req, res, next) => {
+  if (req.path === '/ping') return next();
+  try {
+    await ensureSchema();
+    next();
+  } catch (err) {
+    console.error('Database init error:', err.message);
+    res.status(500).json({ error: 'Database belum siap: ' + err.message });
+  }
 });
 
 // =============================================
@@ -749,6 +929,7 @@ app.get('/api/distributor/notifikasi', async (_req, res) => {
 app.get('/api/ping', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
+    await ensureSchema();
     res.json({ status: 'ok', db: 'connected', time: new Date().toISOString() });
   } catch (err) {
     res.status(500).json({ status: 'error', db: 'disconnected', error: err.message });
@@ -771,33 +952,37 @@ function getLanIps() {
   return ips;
 }
 
-app.listen(PORT, '0.0.0.0', async () => {
-  console.log('\n╔════════════════════════════════════════╗');
-  console.log('║   🌾  AgriSync API Server              ║');
-  console.log('╚════════════════════════════════════════╝');
-  console.log(`\n   Server  : http://localhost:${PORT}`);
-  getLanIps().forEach(ip => {
-    console.log(`   HP / LAN: http://${ip}:${PORT}`);
+if (require.main === module) {
+  app.listen(PORT, '0.0.0.0', async () => {
+    console.log('\n╔════════════════════════════════════════╗');
+    console.log('║   🌾  AgriSync API Server              ║');
+    console.log('╚════════════════════════════════════════╝');
+    console.log(`\n   Server  : http://localhost:${PORT}`);
+    getLanIps().forEach(ip => {
+      console.log(`   HP / LAN: http://${ip}:${PORT}`);
+    });
+    console.log(`   API Base: http://localhost:${PORT}/api`);
+    console.log(`   Health  : http://localhost:${PORT}/api/ping\n`);
+
+    try {
+      await pool.query('SELECT 1');
+      await ensureSchema();
+      console.log('   ✅ MySQL terhubung dan skema siap');
+    } catch (err) {
+      console.error('   ❌ Gagal terhubung ke MySQL:', err.message);
+      console.error('   → Pastikan MySQL berjalan dan kredensial DB sudah benar');
+    }
+
+    console.log('\n   Akun demo yang tersedia:');
+    console.log('   ┌─────────────┬────────────┬───────────┐');
+    console.log('   │ Role        │ Username   │ Password  │');
+    console.log('   ├─────────────┼────────────┼───────────┤');
+    console.log('   │ Bulog       │ bulog      │ bulog123  │');
+    console.log('   │ Distributor │ distributor│ dist123   │');
+    console.log('   │ Bank        │ bank       │ bank123   │');
+    console.log('   │ Petani      │ (daftar)   │ (baru)    │');
+    console.log('   └─────────────┴────────────┴───────────┘\n');
   });
-  console.log(`   API Base: http://localhost:${PORT}/api`);
-  console.log(`   Health  : http://localhost:${PORT}/api/ping\n`);
+}
 
-  try {
-    await pool.query('SELECT 1');
-    console.log('   ✅ MySQL terhubung ke database "agrisync"');
-  } catch (err) {
-    console.error('   ❌ Gagal terhubung ke MySQL:', err.message);
-    console.error('   → Pastikan MySQL berjalan dan database "agrisync" sudah dibuat');
-    console.error('   → Jalankan: mysql -u root -p < schema.sql');
-  }
-
-  console.log('\n   Akun demo yang tersedia:');
-  console.log('   ┌─────────────┬────────────┬───────────┐');
-  console.log('   │ Role        │ Username   │ Password  │');
-  console.log('   ├─────────────┼────────────┼───────────┤');
-  console.log('   │ Bulog       │ bulog      │ bulog123  │');
-  console.log('   │ Distributor │ distributor│ dist123   │');
-  console.log('   │ Bank        │ bank       │ bank123   │');
-  console.log('   │ Petani      │ (daftar)   │ (baru)    │');
-  console.log('   └─────────────┴────────────┴───────────┘\n');
-});
+module.exports = app;
