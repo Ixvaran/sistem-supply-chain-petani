@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'agrisync-shell-v3';
+const SHELL_CACHE = 'agrisync-shell-v5';
 const API_CACHE = 'agrisync-api-v1';
 
 const SHELL_ASSETS = [

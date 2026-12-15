@@ -30,7 +30,7 @@
   <!-- Preconnect for Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Leaflet CSS for map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <a href="#fitur" class="skip-link">Lewati ke konten utama</a>
 
   <!-- ===== LANDING PAGE ===== -->
   <div id="landing-page" class="page active">
@@ -56,7 +57,7 @@
           <button type="button" class="btn-glass btn-nav-icon" id="btn-landing-theme" onclick="toggleColorScheme()" aria-label="Ganti mode terang atau gelap" title="Mode Terang / Gelap">
             <span class="theme-icon-sun" aria-hidden="true">☀️</span><span class="theme-icon-moon" aria-hidden="true">🌙</span>
           </button>
-          <button type="button" class="btn-glass btn-nav-install" id="btn-landing-install" onclick="promptPwaInstall()" hidden>📲 Pasang di HP</button>
+          <button type="button" class="btn-glass btn-nav-install" id="btn-landing-install" onclick="promptPwaInstall()" hidden><span aria-hidden="true">📲</span><span class="install-btn-label"> Pasang di HP</span><span class="install-btn-short"> Pasang</span></button>
           <button class="btn-primary" id="btn-masuk" onclick="showApp('petani')">Masuk Aplikasi</button>
         </div>
       </div>
@@ -66,12 +67,7 @@
     <section class="hero" id="hero">
       <div class="hero-bg"></div>
       <div class="hero-overlay"></div>
-      <div class="hero-particles" id="hero-particles"></div>
       <div class="hero-content">
-        <div class="hero-badge" id="hero-badge">
-          <span class="badge-dot"></span>
-          Sistem Aktif — 1.247 Petani Terdaftar
-        </div>
         <h1 class="hero-title" id="hero-title">
           Dari Sawah ke
           <span class="gradient-text">Pasar Nasional</span>,
@@ -90,6 +86,11 @@
         </div>
         <div class="hero-stats" id="hero-stats">
           <div class="stat-item">
+            <div class="stat-number" id="stat-0">1.247</div>
+            <div class="stat-label">Petani Terdaftar</div>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
             <div class="stat-number" id="stat-1">12.450</div>
             <div class="stat-label">Hektar Terdata</div>
           </div>
@@ -104,10 +105,7 @@
             <div class="stat-label">Kabupaten Aktif</div>
           </div>
         </div>
-      </div>
-      <div class="hero-scroll-hint" id="hero-scroll">
-        <span>Gulir ke bawah</span>
-        <div class="scroll-arrow"></div>
+        <p class="demo-footnote">Angka proyeksi nasional di atas merupakan data <strong>Simulasi Demo</strong>.</p>
       </div>
     </section>
 
@@ -115,7 +113,6 @@
     <section class="section" id="fitur">
       <div class="section-container">
         <div class="section-header">
-          <div class="section-tag">Fitur Utama</div>
           <h2 class="section-title">Teknologi yang Berpihak<br />pada Petani</h2>
           <p class="section-desc">Dirancang dengan prinsip inklusi teknologi — petani hanya perlu input minimal, sistem yang bekerja keras.</p>
         </div>
@@ -158,7 +155,6 @@
     <section class="section section-dark" id="cara-kerja">
       <div class="section-container">
         <div class="section-header">
-          <div class="section-tag">Alur Sistem</div>
           <h2 class="section-title">Bagaimana AgriSync<br />Bekerja?</h2>
         </div>
         <div class="flow-timeline" id="flow-timeline">
@@ -187,7 +183,7 @@
             <div class="flow-content">
               <div class="flow-actor">🏢 Bulog/Pasar (Hilir)</div>
               <h3>Proyeksi Agregat Kabupaten</h3>
-              <p>Sistem GROUP BY data ribuan petani. Bulog menerima notifikasi proyeksi panen 500 Ton di Kab. X, 3 bulan ke depan.</p>
+              <p>Sistem merangkum data panen ribuan petani per kabupaten secara otomatis. Bulog menerima notifikasi proyeksi panen 500 Ton di Kab. X, 3 bulan ke depan.</p>
               <div class="flow-output">Output: Anggaran & armada truk siap, harga gabah stabil</div>
             </div>
           </div>
@@ -209,7 +205,6 @@
     <section class="section" id="dampak">
       <div class="section-container">
         <div class="section-header">
-          <div class="section-tag">Dampak SDGs</div>
           <h2 class="section-title">Membangun Ketahanan<br />Pangan Indonesia</h2>
         </div>
         <div class="sdgs-grid" id="sdgs-grid">
@@ -247,25 +242,25 @@
         <h2 class="section-title">Pilih Peran Anda</h2>
         <p class="section-desc">Setiap aktor dalam ekosistem mendapatkan dasbor yang dirancang khusus untuk kebutuhannya.</p>
         <div class="role-cards" id="role-cards">
-          <div class="role-card" id="role-petani" onclick="showApp('petani')">
+          <div class="role-card" id="role-petani" role="button" tabindex="0" onclick="showApp('petani')">
             <div class="role-emoji">🌾</div>
             <h3>Petani</h3>
             <p>Input lahan, lihat jadwal pupuk & estimasi RAB panen</p>
             <div class="role-arrow">→</div>
           </div>
-          <div class="role-card" id="role-distributor" onclick="showApp('distributor')">
+          <div class="role-card" id="role-distributor" role="button" tabindex="0" onclick="showApp('distributor')">
             <div class="role-emoji">🚛</div>
             <h3>Distributor Pupuk</h3>
             <p>Peta demand real-time & manajemen jadwal kirim</p>
             <div class="role-arrow">→</div>
           </div>
-          <div class="role-card" id="role-bulog" onclick="showApp('bulog')">
+          <div class="role-card" id="role-bulog" role="button" tabindex="0" onclick="showApp('bulog')">
             <div class="role-emoji">🏢</div>
             <h3>Bulog / Pembeli</h3>
             <p>Proyeksi agregat panen & perencanaan logistik</p>
             <div class="role-arrow">→</div>
           </div>
-          <div class="role-card" id="role-bank" onclick="showApp('bank')">
+          <div class="role-card" id="role-bank" role="button" tabindex="0" onclick="showApp('bank')">
             <div class="role-emoji">🏦</div>
             <h3>Perbankan</h3>
             <p>Credit scoring alternatif & histori panen petani</p>
@@ -282,8 +277,8 @@
           <span class="brand-icon">🌾</span>
           <span>AgriSync</span>
         </div>
-        <p>Purwarupa Sistem Rantai Pasok Pertanian Terpadu untuk ketahanan pangan Indonesia (SDGs)</p>
-        <p class="footer-credit">Dikembangkan sebagai Proyek Akhir Basis Data · 2026</p>
+        <p>Sistem Rantai Pasok Pertanian Terpadu untuk ketahanan pangan Indonesia</p>
+        <p class="footer-credit">AgriSync · Versi Simulasi Demo · 2026</p>
       </div>
     </footer>
   </div>
@@ -329,10 +324,12 @@
         <button onclick="doLogout()" class="sidebar-logout-btn">🚪 Keluar / Ganti Akun</button>
       </div>
     </aside>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar(false)" hidden></div>
 
     <!-- Mobile App Top Bar (Petani Mobile Shell + Mobile Viewports) -->
     <header class="mobile-top-bar" id="mobile-top-bar">
       <div class="mobile-bar-left">
+        <button type="button" class="mobile-bar-icon-btn mobile-drawer-btn" id="mobile-drawer-btn" onclick="toggleMobileSidebar()" aria-label="Buka menu navigasi" hidden>☰</button>
         <button type="button" class="mobile-bar-back" id="mobile-back-btn" onclick="navigateBackMobile()" aria-label="Kembali" hidden>←</button>
         <div class="mobile-bar-titles">
           <div class="mobile-bar-title" id="mobile-bar-title">🌾 AgriSync</div>
@@ -381,36 +378,41 @@
       <button type="button" class="auth-modal-close" onclick="hideAuthModal()" aria-label="Tutup jendela masuk">✕</button>
 
       <!-- Logo -->
-      <div style="text-align:center;margin-bottom:24px">
-        <div style="font-size:2.4rem;margin-bottom:6px">🌾</div>
-        <div id="auth-modal-heading" style="font-family:var(--font-display);font-size:1.35rem;font-weight:700">AgriSync</div>
-        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px">Aplikasi Petani &amp; Rantai Pasok Pertanian</div>
+      <div class="auth-modal-brand">
+        <div style="font-size:2rem;margin-bottom:4px">🌾</div>
+        <div id="auth-modal-heading" style="font-family:var(--font-display);font-size:1.25rem;font-weight:700">AgriSync</div>
+        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px">Aplikasi Petani &amp; Rantai Pasok Pertanian</div>
       </div>
 
+      <div id="auth-role-notice" class="auth-role-notice" hidden></div>
+
       <!-- Tabs -->
-      <div style="display:flex;gap:0;border:1px solid var(--surface-border);border-radius:var(--radius-md);overflow:hidden;margin-bottom:24px">
+      <div style="display:flex;gap:0;border:1px solid var(--surface-border);border-radius:var(--radius-md);overflow:hidden;margin-bottom:16px">
         <button class="auth-tab active" id="auth-tab-login"    onclick="showAuthTab('login')"    style="flex:1;padding:10px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;font-family:var(--font-body);font-size:0.85rem;font-weight:600;transition:all 0.2s">Masuk</button>
         <button class="auth-tab"        id="auth-tab-register" onclick="showAuthTab('register')" style="flex:1;padding:10px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;font-family:var(--font-body);font-size:0.85rem;font-weight:600;transition:all 0.2s">Daftar Petani</button>
       </div>
       <input type="hidden" id="auth-target-role" value="petani" />
 
       <!-- Error message -->
-      <div id="auth-error" style="color:var(--red-400);font-size:0.82rem;text-align:center;min-height:20px;margin-bottom:8px"></div>
+      <div id="auth-error" style="color:var(--red-400);font-size:0.82rem;text-align:center;min-height:18px;margin-bottom:8px"></div>
 
       <!-- LOGIN FORM -->
       <div id="auth-login-form">
-        <div class="form-group" style="margin-bottom:14px">
+        <div class="form-group" style="margin-bottom:12px">
           <label class="form-label" for="login-username">Username</label>
           <input type="text" class="form-input" id="login-username" placeholder="Masukkan username" autocomplete="username" />
         </div>
-        <div class="form-group" style="margin-bottom:20px">
+        <div class="form-group" style="margin-bottom:16px">
           <label class="form-label" for="login-password">Password</label>
           <input type="password" class="form-input" id="login-password" placeholder="Masukkan password" autocomplete="current-password" />
         </div>
         <button class="btn-primary" id="btn-login" onclick="doLogin()" style="width:100%;padding:13px;font-size:0.95rem">Masuk</button>
-        <div style="text-align:center;margin-top:16px;font-size:0.8rem;color:var(--text-muted)">
-          Akun demo: <code>petani</code>/<code>petani123</code> · <code>bulog</code>/<code>bulog123</code> · <code>distributor</code>/<code>dist123</code> · <code>bank</code>/<code>bank123</code>
-        </div>
+        <details class="auth-demo-details">
+          <summary>Akun Simulasi Demo</summary>
+          <div class="auth-demo-body">
+            <code>petani</code>/<code>petani123</code> · <code>bulog</code>/<code>bulog123</code> · <code>distributor</code>/<code>dist123</code> · <code>bank</code>/<code>bank123</code>
+          </div>
+        </details>
       </div>
 
       <!-- REGISTER FORM -->
@@ -467,6 +469,22 @@
       <button type="button" class="btn-primary" onclick="hideIosInstallModal()" style="width:100%;margin-top:16px">Mengerti</button>
     </div>
   </div>
+
+  <!-- ===== IN-APP CONFIRM MODAL ===== -->
+  <div id="app-confirm-modal" class="auth-modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="auth-modal-card" style="max-width:400px">
+      <button type="button" class="auth-modal-close" onclick="closeConfirmModal()" aria-label="Tutup konfirmasi">✕</button>
+      <h3 id="confirm-modal-title" style="font-family:var(--font-display);font-size:1.1rem;margin-bottom:8px">Konfirmasi</h3>
+      <p id="confirm-modal-message" style="font-size:0.9rem;color:var(--text-secondary);line-height:1.55;margin-bottom:20px"></p>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button type="button" class="btn-glass" id="confirm-modal-cancel" onclick="closeConfirmModal()">Batal</button>
+        <button type="button" class="btn-primary" id="confirm-modal-ok">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== IN-APP TOAST ===== -->
+  <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
 
 </body>
 </html>

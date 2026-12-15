@@ -91,8 +91,8 @@ function ensureSchema() {
       ('SYS01', 'BULOG Divisi Regional', 'bulog',       'bulog123',  'bulog',       'Pusat',        'Jakarta Selatan', 'DKI Jakarta'),
       ('SYS02', 'PT Pupuk Nusantara',    'distributor', 'dist123',   'distributor', 'Kota Bandung', 'Bandung',         'Jawa Barat'),
       ('SYS03', 'BRI KUR Pertanian',     'bank',        'bank123',   'bank',        'Kota Bandung', 'Bandung',         'Jawa Barat'),
-      ('SYS04', 'Pak Tani (Demo)',       'petani',      'petani123', 'petani',      'Caringin',     'Bogor',           'Jawa Barat')
-      ON DUPLICATE KEY UPDATE nama = VALUES(nama)
+      ('SYS04', 'Pak Tani (Demo)',       'petani',      'petani123', 'petani',      'Tembalang',    'Semarang',        'Jawa Tengah')
+      ON DUPLICATE KEY UPDATE nama = VALUES(nama), kecamatan = VALUES(kecamatan), kabupaten = VALUES(kabupaten), provinsi = VALUES(provinsi)
     `);
 
     await pool.query(`
