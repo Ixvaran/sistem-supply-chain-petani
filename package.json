@@ -5,7 +5,10 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "cap:prepare": "node scripts/prepare-www.js",
+    "cap:sync": "npm run cap:prepare && npx cap sync android",
+    "apk:build": "npm run cap:sync && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -14,6 +17,14 @@
     "mysql2": "^3.6.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/geolocation": "^8.2.6",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
     "nodemon": "^3.0.1"
   }
 }

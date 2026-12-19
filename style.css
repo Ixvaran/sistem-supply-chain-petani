@@ -3319,3 +3319,16 @@ body.mobile-simulator-active #leaflet-map {
   border-color: var(--green-400);
   color: #062113;
 }
+
+/* Native Capacitor APK overrides */
+body.native-apk #landing-page {
+  display: none !important;
+}
+
+body.native-apk #app-container:not(.active) ~ #auth-modal {
+  background: var(--surface-bg);
+}
+
+body.native-apk #app-container:not(.active) ~ #auth-modal .auth-modal-close {
+  display: none;
+}
