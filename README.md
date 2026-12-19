@@ -1,52 +1,49 @@
-# 🌾 AgriSync — Aplikasi Petani & Rantai Pasok Pertanian
+# 🌾 AgriSync — Website Resmi & Aplikasi Android Petani
 
 ![AgriSync](hero_rice_field.png)
 
 > [!TIP]
-> **Ingin langsung pakai di HP Android?** Lihat panduan [**📲 Pasang di HP Android (APK)**](#-pasang-di-hp-android-apk) di bawah — berjalan layar penuh, **offline-ready**, dan memakai **GPS native**.  
-> **Live Web PWA:** https://agrisync-petani.vercel.app  
-> **Stack:** Node.js · Express · MySQL (Railway) · PWA (Vercel) · Android APK (Capacitor 8)
+> **Website Resmi (Landing Page & Unduh APK):** https://agrisync-petani.vercel.app  
+> **Aplikasi Utama:** Khusus **Android APK (Capacitor 8)** — tidak ada aplikasi web/login di browser maupun PWA.  
+> **Stack:** HTML/CSS (Landing Page) · Android APK (Capacitor 8) · Node.js · Express · MySQL (Railway)
 
-**AgriSync** adalah platform rantai pasok pertanian (*agricultural supply chain*) berbasis **Android APK (Capacitor 8)**, **Mobile-First PWA**, dan web yang menghubungkan **4 peran utama** — **Petani**, **Distributor Pupuk**, **Bulog**, dan **Perbankan (KUR Pertanian)** — dalam satu ekosistem data terpadu.
-
-Berangkat dari titik GPS dan luas lahan yang diinput petani, sistem secara otomatis menghitung kebutuhan pupuk (dalam *kg* dan *karung*), menyusun timeline perawatan, menyesuaikan estimasi panen terhadap cuaca lokal, merangkum serapan gabah untuk Bulog, hingga menyajikan simulasi *credit scoring* untuk akses KUR.
+**AgriSync** adalah platform rantai pasok pertanian (*agricultural supply chain*) yang memisahkan dengan tegas:
+1. **Website Resmi (`index.html` + `landing.css`)** — hanya berisi **Landing Page** informasi dan **tombol unduh APK** (tanpa dashboard web, tanpa login browser, tanpa PWA/`sw.js`).
+2. **Aplikasi Android (`apk.html` → `www/index.html`, Capacitor 8)** — satu-satunya aplikasi interaktif untuk **4 peran utama** (**Petani**, **Distributor Pupuk**, **Bulog**, dan **Bank KUR**).
+3. **Backend REST API (`server.js` + `api/index.js`)** — melayani seluruh endpoint `/api/*` untuk APK Android dan terhubung ke database MySQL.
 
 ---
 
 ## 📲 Pasang di HP Android (APK)
 
 > [!NOTE]
-> **Spesifikasi APK:** `id.agrisync.petani` · v`1.0.0` · **Android 7.0+ (`minSdk 24`)** · Ukuran ~**5.2 MB** · Langsung masuk ke layar **Login / Beranda Petani** (tanpa landing page).
+> **Spesifikasi APK:** `id.agrisync.petani` · v`1.0.0` · **Android 7.0+ (`minSdk 24`)** · `targetSdk 36` · Ukuran **4.2 MB** · Langsung masuk ke layar **Login / Beranda Petani**.
 
-### Cara 1 — Sideload Langsung di HP (Paling Mudah)
-1. Siapkan file **`AgriSync-v1.0.0.apk`** di HP Anda (kirim lewat **WhatsApp**, **Google Drive**, atau kabel **USB** dari laptop).
+### Cara 1 — Unduh dari Website Resmi / Sideload Langsung
+1. Buka **https://agrisync-petani.vercel.app** di HP Android lalu ketuk **Unduh Aplikasi Android (APK)** *(file `downloads/AgriSync-v1.0.0.apk`)*.
 2. Buka file `.apk` tersebut dari aplikasi **File Manager** / unduhan HP.
 3. Jika muncul peringatan keamanan, ketuk **Setelan** lalu aktifkan **"Izinkan dari sumber ini"** (*Install unknown apps*).
-4. Ketuk **Instal** dan tunggu hingga selesai.
+4. Ketuk **Instal** dan tunggu hingga selesai *(jika versi lama masih terpasang, timpa/perbarui langsung)*.
 5. Buka **AgriSync**, lalu masuk dengan akun demo **`petani` / `petani123`** *(atau daftar akun baru lewat tab Daftar Petani)*.
 
 ### Cara 2 — Install Cepat via Kabel USB (`adb`)
 Jika HP Android terhubung ke laptop dan **USB Debugging** sudah aktif:
 ```bash
-adb install releases/AgriSync-v1.0.0.apk
+adb install -r releases/AgriSync-v1.0.0.apk
 ```
-
-### Alternatif — Tanpa File APK (Pengguna iPhone / Browser)
-Buka **https://agrisync-petani.vercel.app** di browser HP, lalu pilih **Pasang di HP** / **Add to Home Screen** (**Share ⬆️ → Add to Home Screen** di Safari iOS).
 
 ---
 
-## ✨ Fitur Utama per Peran
+## ✨ Fitur Utama per Peran (di Dalam APK)
 
-### 1. 👨‍🌾 Petani (Android APK / Mobile-First PWA + Desktop Sidebar)
-- **Android APK Native (Capacitor 8)**: Aset frontend dibundel langsung di dalam APK (`id.agrisync.petani`, Android 7.0+) sehingga terbuka instan saat offline, langsung menuju layar **Login / Beranda** (melewati landing page), memakai **GPS native Android**, tombol **Back** native, ikon adaptif & splash screen, serta sinkronisasi warna status bar dengan **Mode Sawah / Gelap**.
-- **Installable PWA & Antrean Offline**: Versi web juga dapat dipasang ke layar utama Android/iOS (`manifest.webmanifest` + `sw.js`). Checklist timeline yang ditandai saat sinyal lemah disimpan di antrean lokal dan otomatis disinkronkan saat koneksi kembali.
+### 1. 👨‍🌾 Petani (Navigasi 5 Tab Bawah)
+- **Aplikasi Android Native (Capacitor 8)**: Aset aplikasi dibundel langsung di dalam APK (`id.agrisync.petani`) sehingga terbuka instan, langsung menuju layar **Login / Beranda**, memakai **GPS native Android**, tombol **Back** native, ikon adaptif & splash screen, serta sinkronisasi warna status bar dengan **Mode Sawah / Gelap**.
+- **Antrean Offline Timeline**: Checklist timeline yang ditandai saat sinyal lemah disimpan di antrean lokal dan otomatis disinkronkan saat koneksi kembali.
 - **Beranda Tugas Terdekat**: Menampilkan satu kartu aksi prioritas di paling atas beranda (*Pengairan, Pemupukan Dasar/Susulan, Cek Hama, Panen*) lengkap dengan tombol **Tandai Selesai** atau **Pesan Pupuk**.
 - **Cuaca Sawah Real-Time (Open-Meteo)**: Menampilkan suhu, kelembapan, prakiraan 3 hari, dan saran lapangan otomatis berdasarkan peluang hujan di titik koordinat sawah.
-- **Input Lahan 1-Langkah & Satuan Lokal**: Deteksi GPS langsung (dengan fallback ketuk/geser pin peta manual apabila GPS tidak tersedia) serta konversi luas otomatis dari **Hektar (Ha)**, **Meter² (m²)**, **Ubin/Bata**, atau **Bahu**.
-- **Takaran Karung `50 kg` & Pesan WhatsApp**: Kebutuhan Urea dihitung per *kg* dan *karung* serta terisi otomatis ke template pesan **WhatsApp (`wa.me`)** menuju 6 kios pupuk wilayah Semarang (*Simulasi Demo*).
+- **Input Lahan 1-Langkah & Satuan Lokal**: Deteksi GPS langsung (dengan fallback ketuk/geser pin peta **OpenStreetMap** manual apabila GPS tidak tersedia) serta konversi luas otomatis dari **Hektar (Ha)**, **Meter² (m²)**, **Ubin/Bata**, atau **Bahu**.
+- **Takaran Karung `50 kg` & Pesan WhatsApp**: Kebutuhan Urea dihitung per *kg* dan *karung* serta terisi otomatis ke template pesan **WhatsApp (`wa.me`)** menuju 6 kios pupuk dummy wilayah Semarang (*Simulasi Demo*).
 - **RAB Skala Luas & Mode Sawah**: Perhitungan RAB proporsional sesuai luas lahan (`Ha`), ditambah toggle **Mode Terang (Sawah)** kontras tinggi untuk pemakaian di luar ruangan, **Mode Gelap**, atau mengikuti pengaturan HP.
-- **Tampilan Responsif**: Navigasi 5 tab bawah di HP (`Beranda`, `+ Lahan`, `Timeline`, `Toko`, `Lainnya`) dan layout sidebar penuh pada layar desktop.
 
 ### 2. 🚚 Distributor Pupuk
 - **Antrian Permintaan Pupuk (45 Hari)**: Terurut otomatis berdasarkan sisa hari kebutuhan pemupukan petani.
@@ -71,14 +68,14 @@ Buka **https://agrisync-petani.vercel.app** di browser HP, lalu pilih **Pasang d
 
 | Komponen | Teknologi |
 |---|---|
-| **Frontend** | HTML5, CSS3 (*Dark/Light Mode*, *Mobile-First PWA Shell*), Vanilla JavaScript |
+| **Website Resmi** | HTML5, `landing.css` (*Dark/Light Mode*), tombol unduh APK (`downloads/AgriSync-v1.0.0.apk`) |
+| **Aplikasi Android** | Capacitor `8.x` (`@capacitor/android`, `app`, `geolocation`, `status-bar`, `splash-screen`) — `compileSdk 36`, `minSdk 24` |
+| **UI di Dalam APK** | `apk.html` → `www/index.html`, `style.css`, `app.js` (Vanilla JS) |
 | **Tipografi** | Google Fonts (`Bricolage Grotesque`, `Source Sans 3`) |
-| **PWA & Offline** | Web App Manifest (`manifest.webmanifest`), Service Worker (`sw.js`), `Cache Storage`, Offline Queue |
-| **Android APK** | Capacitor `8.x` (`@capacitor/android`, `app`, `geolocation`, `status-bar`, `splash-screen`) — `compileSdk 36`, `minSdk 24` |
-| **Peta & Cuaca** | Leaflet.js `1.9.4`, OpenStreetMap Tiles, Nominatim Reverse Geocoding, Open-Meteo API |
-| **Backend API** | Node.js, Express.js (`^4.18.2`), `cors`, `dotenv` |
+| **Peta & Cuaca** | Leaflet.js `1.9.4`, **OpenStreetMap** Tiles (tanpa API key), Nominatim Reverse Geocoding, Open-Meteo API |
+| **Backend REST API** | Node.js, Express.js (`^4.18.2`), `cors`, `dotenv` |
 | **Database** | MySQL (`mysql2` `^3.6.0`) |
-| **Hosting & DB** | Vercel (`api/index.js`, `vercel.json`) + Railway MySQL |
+| **Hosting Web & API** | Vercel (`index.html`, `vercel.json`, `api/index.js`) + Railway MySQL |
 | **Integrasi** | WhatsApp Click-to-Chat (`wa.me`) |
 
 ### Skema Tabel Database (`schema.sql`)
@@ -98,22 +95,24 @@ Buka **https://agrisync-petani.vercel.app** di browser HP, lalu pilih **Pasang d
 sistem-supply-chain-petani/
 ├── android/                     # Proyek Android native hasil scaffold Capacitor 8
 ├── api/
-│   └── index.js                 # Entrypoint Serverless Function untuk Vercel
-├── icons/                       # Ikon PWA (192px, 512px, maskable, apple-touch, SVG)
+│   └── index.js                 # Entrypoint Serverless REST API untuk Vercel
+├── downloads/
+│   └── AgriSync-v1.0.0.apk      # File APK rilis yang dilayani website resmi
+├── icons/                       # Ikon aplikasi (SVG & PNG)
 ├── scripts/
-│   └── prepare-www.js           # Staging aset frontend bersih ke www/ untuk Capacitor
+│   └── prepare-www.js           # Staging apk.html -> www/index.html untuk Capacitor
+├── index.html                   # Website resmi (Landing Page + Unduh APK saja)
+├── landing.css                  # Stylesheet khusus Website Landing Page
+├── hero_rice_field.png          # Gambar latar hero Landing Page
+├── apk.html                     # App shell khusus Android APK (diblokir di web)
+├── app.js                       # Logika aplikasi Android (antrean offline, cuaca, Leaflet, API)
+├── style.css                    # Design tokens & responsive layout khusus Android APK
 ├── capacitor.config.json        # Konfigurasi Capacitor (id.agrisync.petani, splash, status bar)
-├── index.html                   # Landing page, Auth Modal, & Mobile App Shell
-├── app.js                       # Logika frontend, PWA, cuaca sawah, Leaflet, & REST client
-├── style.css                    # Design tokens, Mode Sawah/Gelap, & responsive layout
-├── server.js                    # Server Express API + auto-seed skema MySQL
+├── server.js                    # Server Express: Landing Page + Download APK + REST API
 ├── schema.sql                   # Skema & seed data MySQL
-├── manifest.webmanifest         # Metadata instalasi PWA
-├── sw.js                        # Service Worker (cache shell & fallback offline)
-├── vercel.json                  # Routing static & API untuk Vercel
+├── vercel.json                  # Routing static website, redirect /apk.html, header APK, & /api
 ├── package.json                 # Dependensi & script npm
 ├── .env.example                 # Contoh konfigurasi environment database
-├── hero_rice_field.png          # Gambar latar hero landing page
 ├── detail_sistem_agrisync.md    # Dokumentasi arsitektur & formula sistem
 ├── penjelasan_scrum_agrisync.md # Dokumentasi pengembangan Scrum proyek
 └── rancangan_esai_biosmart.md   # Dokumen konsep & perancangan sistem
@@ -121,58 +120,9 @@ sistem-supply-chain-petani/
 
 ---
 
-## 🚀 Menjalankan Secara Lokal
-
-### Prasyarat
-- **Node.js** v18+ dan **npm**
-- **MySQL Server** aktif (lokal maupun cloud seperti Railway)
-
-### Langkah Instalasi
-
-1. **Clone repository**
-   ```bash
-   git clone https://github.com/Ixvaran/sistem-supply-chain-petani.git
-   cd sistem-supply-chain-petani
-   ```
-
-2. **Install dependensi**
-   ```bash
-   npm install
-   ```
-
-3. **Siapkan environment `.env`**
-   ```bash
-   cp .env.example .env
-   ```
-   Sesuaikan kredensial database pada `.env`:
-   ```env
-   DB_HOST=localhost
-   DB_PORT=3306
-   DB_USER=root
-   DB_PASS=your_mysql_password
-   DB_NAME=agrisync
-   PORT=3000
-   ```
-
-4. **Import skema awal (opsional — `server.js` juga menjalankan `ensureSchema()` otomatis saat start)**
-   ```bash
-   mysql -u root -p < schema.sql
-   ```
-
-5. **Jalankan server**
-   - Mode development: `npm run dev`
-   - Mode standar: `npm start`
-
-6. **Akses aplikasi**
-   - Browser laptop: `http://localhost:3000`
-   - HP (Wi-Fi yang sama): buka alamat `HP / LAN: http://<IP-Laptop>:3000` yang tampil di terminal
-   - Health check API & DB: `http://localhost:3000/api/ping`
-
----
-
 ## 🛠️ Build Android APK dari Source (Capacitor 8)
 
-Aplikasi Android dibundel dari aset frontend web (`scripts/prepare-www.js` → `www/`) dan langsung terhubung ke API produksi `https://agrisync-petani.vercel.app/api`.
+`scripts/prepare-www.js` menyalin `apk.html` → `www/index.html`, `style.css`, `app.js`, dan `icons/` ke `www/` *(file landing page dan `downloads/` tidak ikut dibundel ke APK agar ukuran tetap **4.2 MB**)*. Aplikasi Android terhubung ke backend produksi `https://agrisync-petani.vercel.app/api` *(dapat di-override sementara via `localStorage.setItem('agrisync_api_override', 'http://<IP>:3000/api')` untuk pengujian lokal)*.
 
 ### Prasyarat Build Lokal
 - **Node.js** v18+ dan **npm**
@@ -182,7 +132,7 @@ Aplikasi Android dibundel dari aset frontend web (`scripts/prepare-www.js` → `
 ### Perintah Build
 
 ```bash
-# Staging aset frontend ke www/
+# Staging aset APK ke www/ (apk.html -> www/index.html)
 npm run cap:prepare
 
 # Sinkronisasi aset & plugin ke proyek android/
@@ -192,16 +142,34 @@ npm run cap:sync
 JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
 ANDROID_HOME=$HOME/Library/Android/sdk \
 npm run apk:build
+
+# Salin hasil build ke releases/ dan downloads/ agar link website selalu terbaru
+cp android/app/build/outputs/apk/release/app-release.apk releases/AgriSync-v1.0.0.apk
+cp android/app/build/outputs/apk/release/app-release.apk downloads/AgriSync-v1.0.0.apk
 ```
 
-Output APK release berada di `android/app/build/outputs/apk/release/app-release.apk` (salin ke `releases/AgriSync-v1.0.0.apk`, lalu ikuti panduan [**📲 Pasang di HP Android (APK)**](#-pasang-di-hp-android-apk) di atas).
-
 > [!IMPORTANT]
-> **Catatan Signing & Keystore:** Folder `android-signing/` dan file `android/keystore.properties`, `android/local.properties`, `www/`, `releases/`, serta `*.apk` / `*.jks` sengaja di-ignore dari Git. Simpan cadangan file keystore release lokal Anda agar pembaruan APK berikutnya tetap dapat menimpa instalasi sebelumnya.
+> **Catatan Signing & Keystore:** Folder `android-signing/` dan file `android/keystore.properties`, `android/local.properties`, `www/`, `releases/`, serta `*.keystore` / `*.jks` sengaja di-ignore dari Git. File `downloads/AgriSync-v1.0.0.apk` dikecualikan agar dapat diunduh langsung dari website resmi. Simpan cadangan file keystore release lokal Anda agar pembaruan APK berikutnya tetap dapat menimpa instalasi sebelumnya.
 
 ---
 
-## 🔐 Akun Simulasi Demo
+## 🚀 Menjalankan Website & Backend API Secara Lokal
+
+```bash
+git clone https://github.com/Ixvaran/sistem-supply-chain-petani.git
+cd sistem-supply-chain-petani
+npm install
+cp .env.example .env   # sesuaikan DB_HOST, DB_PORT, DB_USER, DB_PASS, DB_NAME
+npm run dev            # atau npm start
+```
+- Website Landing Page + Unduh APK: `http://localhost:3000`
+- Unduh APK langsung: `http://localhost:3000/downloads/AgriSync-v1.0.0.apk`
+- Akses `/apk.html` di browser otomatis di-redirect ke `/#unduh-apk`
+- Health check API & DB: `http://localhost:3000/api/ping`
+
+---
+
+## 🔐 Akun Simulasi Demo (di Dalam APK)
 
 | Peran | Username | Password | Wilayah Default |
 |---|---|---|---|
@@ -216,6 +184,8 @@ Output APK release berada di `android/app/build/outputs/apk/release/app-release.
 
 | Method | Endpoint | Keterangan |
 |---|---|---|
+| `GET` | `/` | Website resmi (Landing Page + Unduh APK) |
+| `GET` | `/downloads/AgriSync-v1.0.0.apk` | Unduh file APK Android rilis |
 | `POST` | `/api/register` | Registrasi akun petani baru |
 | `POST` | `/api/login` | Autentikasi pengguna lintas peran |
 | `GET` | `/api/varietas` | Daftar master varietas padi |

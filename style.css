@@ -216,479 +216,6 @@ img, video {
   border-radius: var(--radius-lg);
 }
 
-/* --- 5. Navbar --- */
-.navbar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--navbar-height);
-  z-index: 100;
-  transition: all var(--transition-normal);
-}
-
-.navbar.scrolled {
-  background: var(--navbar-scrolled-bg);
-  backdrop-filter: blur(20px) saturate(180%);
-  border-bottom: 1px solid var(--surface-border);
-}
-
-.nav-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 32px;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.nav-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-decoration: none;
-  color: var(--text-primary);
-}
-
-.brand-icon { font-size: 1.5rem; }
-.brand-text {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.nav-links {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-}
-
-.nav-link {
-  color: var(--text-secondary);
-  text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 500;
-  transition: color var(--transition-fast);
-}
-
-.nav-link:hover { color: var(--text-primary); }
-
-/* --- 6. Hero Section --- */
-.hero {
-  position: relative;
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-}
-
-.hero-bg {
-  position: absolute;
-  inset: 0;
-  background-image: url('hero_rice_field.png');
-  background-size: cover;
-  background-position: center 30%;
-  z-index: 0;
-  transform: scale(1.05);
-  transition: transform 8s ease;
-}
-
-.hero:hover .hero-bg { transform: scale(1.0); }
-
-.hero-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    135deg in oklab,
-    hsla(145, 40%, 4%, 0.92) 0%,
-    hsla(145, 35%, 6%, 0.75) 50%,
-    hsla(145, 30%, 8%, 0.88) 100%
-  );
-  z-index: 1;
-}
-
-.hero-content {
-  position: relative;
-  z-index: 3;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: calc(var(--navbar-height) + 24px) 32px 48px;
-}
-
-.hero-title {
-  font-family: var(--font-display);
-  font-size: clamp(2.5rem, 6vw, 4.5rem);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-  margin-bottom: 24px;
-  animation: fade-up 0.6s 0.1s ease both;
-}
-
-.hero-desc {
-  font-size: 1.1rem;
-  color: var(--text-secondary);
-  max-width: 580px;
-  margin-bottom: 40px;
-  line-height: 1.7;
-  animation: fade-up 0.6s 0.2s ease both;
-}
-
-.hero-cta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 64px;
-  animation: fade-up 0.6s 0.3s ease both;
-}
-
-.hero-stats {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  animation: fade-up 0.6s 0.4s ease both;
-}
-
-.stat-item { text-align: left; }
-
-.stat-number {
-  font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--green-300);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.stat-label {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  margin-top: 4px;
-}
-
-.stat-divider {
-  width: 1px;
-  height: 40px;
-  background: var(--surface-border);
-}
-
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* --- 7. Sections --- */
-.section {
-  padding: 100px 0;
-}
-
-.section-dark {
-  background: var(--surface-section-alt);
-}
-
-.section-cta {
-  background: var(--surface-cta-bg);
-  text-align: center;
-}
-
-.section-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 32px;
-}
-
-.section-header {
-  text-align: center;
-  margin-bottom: 64px;
-}
-
-.section-title {
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 4vw, 2.75rem);
-  font-weight: 700;
-  line-height: 1.2;
-  margin-bottom: 16px;
-}
-
-.section-desc {
-  font-size: 1rem;
-  color: var(--text-secondary);
-  max-width: 560px;
-  margin: 0 auto;
-  line-height: 1.7;
-}
-
-/* --- 8. Feature Cards --- */
-.features-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 24px;
-}
-
-.feature-card {
-  background: var(--surface-card);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-xl);
-  padding: 32px;
-  position: relative;
-  overflow: hidden;
-  transition: all var(--transition-normal);
-  cursor: default;
-}
-
-.feature-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--grad-card);
-  opacity: 0;
-  transition: opacity var(--transition-normal);
-}
-
-.feature-card:hover {
-  border-color: var(--green-400);
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-elevated);
-}
-
-.feature-card:hover::before { opacity: 1; }
-
-.feature-icon {
-  font-size: 2.25rem;
-  margin-bottom: 16px;
-  display: block;
-}
-
-.feature-card h3 {
-  font-family: var(--font-display);
-  font-size: 1.1rem;
-  font-weight: 600;
-  margin-bottom: 12px;
-  color: var(--text-primary);
-}
-
-.feature-card p {
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  line-height: 1.7;
-}
-
-/* --- 9. Flow Timeline --- */
-.flow-timeline {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  max-width: 740px;
-  margin: 0 auto;
-}
-
-.flow-item {
-  display: flex;
-  gap: 28px;
-  align-items: flex-start;
-  padding: 32px;
-  background: var(--surface-card);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-xl);
-  transition: all var(--transition-normal);
-}
-
-.flow-item:hover {
-  border-color: var(--green-400);
-  box-shadow: var(--shadow-elevated);
-}
-
-.flow-connector {
-  width: 2px;
-  height: 24px;
-  background: var(--surface-border);
-  margin-left: 52px;
-}
-
-.flow-number {
-  font-family: var(--font-display);
-  font-size: 2.5rem;
-  font-weight: 800;
-  color: var(--green-300);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  min-width: 60px;
-}
-
-.flow-content { flex: 1; }
-
-.flow-actor {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--green-300);
-  margin-bottom: 8px;
-}
-
-.flow-content h3 {
-  font-family: var(--font-display);
-  font-size: 1.1rem;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.flow-content p {
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  line-height: 1.7;
-  margin-bottom: 12px;
-}
-
-.flow-output {
-  display: block;
-  padding: 0;
-  background: none;
-  border: none;
-  font-size: 0.85rem;
-  color: var(--green-300);
-  font-weight: 600;
-}
-
-/* --- 10. SDGs Grid --- */
-.sdgs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 24px;
-}
-
-.sdg-card {
-  background: var(--surface-card);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-xl);
-  padding: 32px;
-  text-align: center;
-  transition: all var(--transition-normal);
-}
-
-.sdg-card:hover {
-  transform: translateY(-6px);
-  border-color: var(--gold-400);
-  box-shadow: var(--shadow-elevated);
-}
-
-.sdg-number {
-  font-size: 0.7rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--gold-400);
-  margin-bottom: 12px;
-}
-
-.sdg-icon {
-  font-size: 2.5rem;
-  margin-bottom: 16px;
-}
-
-.sdg-card h3 {
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.sdg-card p {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  line-height: 1.6;
-}
-
-/* --- 11. Role Cards --- */
-.role-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 20px;
-  margin-top: 48px;
-}
-
-.role-card {
-  background: var(--surface-card);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-xl);
-  padding: 36px 24px;
-  text-align: center;
-  cursor: pointer;
-  transition: all var(--transition-normal);
-  position: relative;
-  overflow: hidden;
-}
-
-.role-card:hover {
-  transform: translateY(-6px);
-  border-color: var(--green-400);
-  box-shadow: var(--shadow-elevated);
-}
-
-.role-emoji {
-  font-size: 2.75rem;
-  display: block;
-  margin-bottom: 16px;
-  transition: transform var(--transition-normal);
-}
-
-.role-card:hover .role-emoji { transform: scale(1.15); }
-
-.role-card h3 {
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-
-.role-card p {
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-  margin-bottom: 20px;
-}
-
-.role-arrow {
-  font-size: 1.2rem;
-  color: var(--green-400);
-  transition: transform var(--transition-normal);
-}
-
-.role-card:hover .role-arrow { transform: translateX(4px); }
-
-/* --- 12. Footer --- */
-.footer {
-  background: var(--footer-bg);
-  border-top: 1px solid var(--surface-border);
-  padding: 48px;
-  text-align: center;
-}
-
-.footer-brand {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.footer p {
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  margin-bottom: 8px;
-}
-
-.footer-credit {
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
 /* =============================================
    APP LAYOUT
    ============================================= */
@@ -1453,12 +980,6 @@ img, video {
   left: 12px;
 }
 
-.demo-footnote {
-  margin-top: 12px;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
 .sim-demo-badge {
   display: inline-block;
   vertical-align: middle;
@@ -2009,41 +1530,8 @@ img, video {
 }
 
 /* =============================================
-   SECTION 28: MOBILE VIEW & SIMULATOR PREVIEW
+   SECTION 28: MOBILE BOTTOM NAVIGATION
    ============================================= */
-
-/* Floating Mobile Simulator Toggler (Top-Right) */
-.mobile-simulator-toggle-container {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 10005;
-}
-
-.simulator-toggle-btn {
-  background: rgba(30, 41, 59, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(16px);
-  color: #ffffff;
-  border-radius: var(--radius-xl);
-  padding: 10px 18px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  font-family: var(--font-body);
-}
-
-.simulator-toggle-btn:hover {
-  background: rgba(15, 23, 42, 0.95);
-  border-color: var(--green-400);
-  transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-}
 
 /* Mobile Bottom Navigation Bar (Default Hidden) */
 .mobile-bottom-nav {
@@ -2122,100 +1610,6 @@ img, video {
   .lahan-card-grid {
     grid-template-columns: 1fr !important;
   }
-}
-
-/* --- 2. DESKTOP SIMULATOR MODE (Active Bezel) --- */
-body.mobile-simulator-active {
-  background: radial-gradient(135deg, #1e293b 0%, #020617 100%) !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  min-height: 100vh !important;
-  overflow: hidden !important;
-  padding: 40px 20px 20px 20px !important;
-}
-
-body.mobile-simulator-active #landing-page {
-  display: none !important;
-}
-
-body.mobile-simulator-active #app-container.active {
-  display: flex !important;
-  width: 375px !important;
-  height: 812px !important; /* iPhone X/11/12 sizing */
-  border: 12px solid #0b0f19 !important;
-  border-radius: 40px !important;
-  box-shadow:
-    0 25px 70px -10px rgba(0, 0, 0, 0.9),
-    0 0 0 1px rgba(255, 255, 255, 0.15),
-    0 0 0 4px #0b0f19 !important;
-  position: relative !important;
-  overflow: hidden !important;
-  flex-direction: column !important;
-  background: var(--surface-bg) !important;
-  animation: scale-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* Phone Bezel Notch */
-body.mobile-simulator-active #app-container.active::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 140px;
-  height: 22px;
-  background: #0b0f19;
-  border-bottom-left-radius: 16px;
-  border-bottom-right-radius: 16px;
-  z-index: 100000;
-}
-
-/* Phone Home Indicator Bar */
-body.mobile-simulator-active #app-container.active::after {
-  content: '';
-  position: absolute;
-  bottom: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 110px;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.35);
-  border-radius: 2px;
-  z-index: 100000;
-  pointer-events: none;
-}
-
-/* Hide Sidebar and Enable Bottom Nav in Simulator Mode */
-body.mobile-simulator-active .sidebar {
-  display: none !important;
-}
-
-body.mobile-simulator-active .app-main {
-  margin-left: 0 !important;
-  padding: 30px 16px 82px 16px !important; /* Top space for notch, bottom space for menu */
-  height: 100% !important;
-  overflow-y: auto !important;
-  scrollbar-width: none; /* Firefox */
-}
-
-body.mobile-simulator-active .app-main::-webkit-scrollbar {
-  display: none; /* Chrome/Safari */
-}
-
-body.mobile-simulator-active .mobile-bottom-nav {
-  display: flex !important;
-}
-
-/* Adjust map inside simulator */
-body.mobile-simulator-active #leaflet-map {
-  height: 380px !important;
-}
-
-/* Animations */
-@keyframes scale-up {
-  from { opacity: 0; transform: scale(0.92); }
-  to   { opacity: 1; transform: scale(1); }
 }
 
 
@@ -2317,11 +1711,6 @@ body.mobile-simulator-active #leaflet-map {
   color: var(--text-primary);
 }
 
-:root[data-theme="light"] .hero-overlay,
-:root:has(> head > meta[name="color-scheme"][content="light"]) .hero-overlay {
-  background: linear-gradient(180deg, rgba(243, 247, 244, 0.78) 0%, rgba(243, 247, 244, 0.94) 100%);
-}
-
 :root[data-theme="light"] .data-table td,
 :root:has(> head > meta[name="color-scheme"][content="light"]) .data-table td {
   border-bottom-color: var(--surface-border);
@@ -2333,26 +1722,8 @@ body.mobile-simulator-active #leaflet-map {
 }
 
 /* =============================================
-   SECTION 30: PWA INSTALL, TOP BAR & OFFLINE
+   SECTION 30: MOBILE TOP BAR & OFFLINE
    ============================================= */
-.btn-nav-icon {
-  padding: 8px 12px;
-  font-size: 0.95rem;
-}
-
-.btn-nav-install {
-  padding: 8px 12px;
-  font-size: 0.82rem;
-  border-color: rgba(34, 197, 94, 0.4);
-  color: var(--green-300);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.install-btn-short {
-  display: none;
-}
-
 .toko-wa-btn {
   padding: 9px 14px;
   min-height: 44px;
@@ -2489,11 +1860,6 @@ body.mobile-simulator-active #leaflet-map {
 
 .mobile-bar-icon-btn[hidden] { display: none; }
 
-.mobile-bar-install-btn {
-  border-color: rgba(34, 197, 94, 0.45);
-  background: rgba(34, 197, 94, 0.14);
-}
-
 .offline-banner {
   background: rgba(245, 158, 11, 0.16);
   border-bottom: 1px solid rgba(245, 158, 11, 0.35);
@@ -2610,10 +1976,6 @@ body.mobile-simulator-active #leaflet-map {
 
   body.petani-mobile-shell #leaflet-map {
     height: 280px;
-  }
-
-  body:not(.petani-mobile-shell) .mobile-simulator-toggle-container {
-    display: none !important;
   }
 
   body:not(.petani-mobile-shell) .app-header {
@@ -2832,15 +2194,6 @@ body.mobile-simulator-active #leaflet-map {
   gap: 12px;
 }
 
-.ios-install-steps {
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-size: 0.88rem;
-  color: var(--text-secondary);
-}
-
 .detail-two-col,
 .rab-two-col {
   display: grid;
@@ -2892,50 +2245,6 @@ body.mobile-simulator-active #leaflet-map {
 }
 
 @media (max-width: 640px) {
-  .nav-container {
-    padding: 0 12px;
-    gap: 8px;
-  }
-
-  .nav-brand {
-    white-space: nowrap;
-    flex-shrink: 0;
-    gap: 6px;
-  }
-
-  .brand-text {
-    font-size: 1.05rem;
-    white-space: nowrap;
-  }
-
-  .nav-links {
-    gap: 6px;
-    flex-wrap: nowrap;
-    min-width: 0;
-  }
-
-  .install-btn-label {
-    display: none;
-  }
-
-  .install-btn-short {
-    display: inline;
-  }
-
-  .btn-nav-install {
-    padding: 8px 10px;
-    font-size: 0.78rem;
-  }
-
-  .nav-links .btn-primary {
-    padding: 8px 12px;
-    font-size: 0.8rem;
-  }
-
-  .hero-content {
-    padding-top: calc(var(--navbar-height) + 20px);
-  }
-
   .auth-modal-backdrop {
     align-items: flex-end;
     padding: 0;
@@ -3320,15 +2629,11 @@ body.mobile-simulator-active #leaflet-map {
   color: #062113;
 }
 
-/* Native Capacitor APK overrides */
-body.native-apk #landing-page {
-  display: none !important;
-}
-
-body.native-apk #app-container:not(.active) ~ #auth-modal {
+/* Standalone APK auth backdrop (no landing page behind modal) */
+#app-container:not(.active) ~ #auth-modal {
   background: var(--surface-bg);
 }
 
-body.native-apk #app-container:not(.active) ~ #auth-modal .auth-modal-close {
+#app-container:not(.active) ~ #auth-modal .auth-modal-close {
   display: none;
 }

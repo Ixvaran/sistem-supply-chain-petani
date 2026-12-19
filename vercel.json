@@ -3,19 +3,15 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.js" }
   ],
+  "redirects": [
+    { "source": "/apk.html", "destination": "/#unduh-apk", "permanent": false }
+  ],
   "headers": [
     {
-      "source": "/sw.js",
+      "source": "/downloads/(.*)\\.apk",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-        { "key": "Service-Worker-Allowed", "value": "/" }
-      ]
-    },
-    {
-      "source": "/manifest.webmanifest",
-      "headers": [
-        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
-        { "key": "Cache-Control", "value": "no-cache" }
+        { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
+        { "key": "Content-Disposition", "value": "attachment; filename=\"AgriSync-v1.0.0.apk\"" }
       ]
     }
   ]

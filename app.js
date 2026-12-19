@@ -11,10 +11,11 @@ const IS_NATIVE_APP = Boolean(
   typeof window.Capacitor.isNativePlatform === 'function' &&
   window.Capacitor.isNativePlatform()
 );
+const _apiOverride = (() => {
+  try { return localStorage.getItem('agrisync_api_override') || ''; } catch { return ''; }
+})();
 const PROD_API_URL = 'https://agrisync-petani.vercel.app/api';
-const API = IS_NATIVE_APP
-  ? PROD_API_URL
-  : (window.location.protocol === 'file:' ? 'http://localhost:3000/api' : '/api');
+const API = _apiOverride || PROD_API_URL;
 
 function setOfflineBanner(show) {
   const banner = document.getElementById('offline-banner');
@@ -40,9 +41,7 @@ async function apiFetch(method, path, body) {
       setOfflineBanner(!navigator.onLine);
       throw new Error(
         navigator.onLine
-          ? (IS_NATIVE_APP
-              ? 'Tidak dapat terhubung ke server AgriSync. Periksa koneksi internet HP Anda lalu coba lagi.'
-              : 'Tidak dapat terhubung ke server AgriSync. Pastikan server berjalan di port 3000.')
+          ? 'Tidak dapat terhubung ke server AgriSync. Periksa koneksi internet HP Anda lalu coba lagi.'
           : 'Sedang tidak ada koneksi internet. Cek sinyal HP Anda lalu coba lagi.'
       );
     }
@@ -278,50 +277,6 @@ function toggleColorScheme() {
   const target = current === 'dark' ? 'light' : 'dark';
   const system = getSystemColorScheme();
   setColorSchemePreference(target === system ? 'system' : target);
-}
-
-// =============================================
-// SECTION 3C: PWA INSTALL & STANDALONE HELPERS
-// =============================================
-let deferredInstallPrompt = null;
-
-function isStandaloneMode() {
-  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-}
-
-function isIosSafari() {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
-}
-
-function updateInstallButtons() {
-  const canShow = !IS_NATIVE_APP && !isStandaloneMode() && Boolean(deferredInstallPrompt || isIosSafari());
-  ['btn-landing-install', 'btn-top-install', 'btn-menu-install'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.hidden = !canShow;
-  });
-}
-
-function hideIosInstallModal() {
-  const el = document.getElementById('ios-install-modal');
-  if (el) el.style.display = 'none';
-}
-
-async function promptPwaInstall() {
-  if (deferredInstallPrompt) {
-    deferredInstallPrompt.prompt();
-    try {
-      await deferredInstallPrompt.userChoice;
-    } catch {}
-    deferredInstallPrompt = null;
-    updateInstallButtons();
-    return;
-  }
-  if (isIosSafari()) {
-    const el = document.getElementById('ios-install-modal');
-    if (el) el.style.display = 'flex';
-    return;
-  }
-  showAppToast('Untuk memasang AgriSync di HP: buka menu browser (⋮) lalu pilih "Tambahkan ke Layar Utama / Install app".', 'info');
 }
 
 // =============================================
@@ -744,7 +699,6 @@ async function doLogin() {
     currentRole = user.role; // always use actual user role
 
     hideAuthModal();
-    document.getElementById('landing-page').classList.remove('active');
     document.getElementById('app-container').classList.add('active');
     updateRoleShellClass();
     initSidebar();
@@ -780,7 +734,6 @@ async function doRegister() {
     saveUser(user);
     currentRole = 'petani';
     hideAuthModal();
-    document.getElementById('landing-page').classList.remove('active');
     document.getElementById('app-container').classList.add('active');
     updateRoleShellClass();
     initSidebar();
@@ -795,14 +748,10 @@ async function doRegister() {
 function doLogout() {
   clearUser();
   cachedProjections = [];
-  if (IS_NATIVE_APP) {
-    document.body.classList.remove('mobile-simulator-active', 'petani-mobile-shell');
-    document.getElementById('app-container').classList.remove('active');
-    if (leafletMap) { leafletMap.remove(); leafletMap = null; }
-    showAuthModal('petani');
-    return;
-  }
-  showLanding();
+  document.body.classList.remove('petani-mobile-shell');
+  document.getElementById('app-container').classList.remove('active');
+  if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+  showAuthModal('petani');
 }
 
 // =============================================
@@ -810,19 +759,6 @@ function doLogout() {
 // =============================================
 function updateRoleShellClass() {
   document.body.classList.toggle('petani-mobile-shell', currentRole === 'petani');
-}
-
-function showLanding() {
-  document.body.classList.remove('mobile-simulator-active', 'petani-mobile-shell');
-  const simToggle = document.querySelector('.mobile-simulator-toggle-container');
-  if (simToggle) simToggle.style.display = 'none';
-
-  const btn = document.querySelector('.simulator-toggle-btn');
-  if (btn) btn.innerHTML = '<span class="btn-icon">📱</span><span class="btn-text">Simulasi HP</span>';
-
-  document.getElementById('landing-page').classList.add('active');
-  document.getElementById('app-container').classList.remove('active');
-  if (leafletMap) { leafletMap.remove(); leafletMap = null; }
 }
 
 function showApp(role, initialView = null) {
@@ -842,10 +778,6 @@ function showApp(role, initialView = null) {
   updateRoleShellClass();
   toggleMobileSidebar(false);
 
-  const simToggle = document.querySelector('.mobile-simulator-toggle-container');
-  if (simToggle) simToggle.style.display = currentRole === 'petani' ? 'none' : 'block';
-
-  document.getElementById('landing-page').classList.remove('active');
   document.getElementById('app-container').classList.add('active');
   initSidebar();
   const targetView = initialView && VIEW_RENDERERS[currentRole]?.[initialView]
@@ -867,39 +799,6 @@ function switchRole(role) {
   initSidebar();
   navigateTo(ROLE_CONFIG[currentRole].defaultView);
   if (leafletMap) { leafletMap.remove(); leafletMap = null; }
-}
-
-function toggleMobileSimulator() {
-  const body = document.body;
-  const btn = document.querySelector('.simulator-toggle-btn');
-  
-  if (body.classList.contains('mobile-simulator-active')) {
-    body.classList.remove('mobile-simulator-active');
-    if (btn) {
-      btn.innerHTML = '<span class="btn-icon">📱</span><span class="btn-text">Simulasi HP</span>';
-    }
-  } else {
-    body.classList.add('mobile-simulator-active');
-    if (btn) {
-      btn.innerHTML = '<span class="btn-icon">💻</span><span class="btn-text">Mode Desktop</span>';
-    }
-  }
-  
-  // Refresh leaflet map sizes so they fit the new container size
-  setTimeout(() => {
-    if (leafletMap) {
-      try { leafletMap.invalidateSize(); } catch(e) {}
-    }
-    if (selectedLahanId && _lastLahanList.length) {
-      const p = _lastLahanList.find(x => x.id_lahan === selectedLahanId) || _lastLahanList[0];
-      if (p) {
-        const mapEl = document.getElementById(`lahan-toko-map-${p.id_lahan}`);
-        if (mapEl && mapEl._leaflet_map) {
-          try { mapEl._leaflet_map.invalidateSize(); } catch(e) {}
-        }
-      }
-    }
-  }, 350); // wait for CSS transitions to finish
 }
 
 function initSidebar() {
@@ -1004,6 +903,9 @@ async function navigateTo(viewId) {
   document.getElementById(`nav-${viewId}`)?.classList.add('active');
 
   document.querySelectorAll('.mobile-nav-item').forEach(b => b.classList.remove('active'));
+  if (document.activeElement?.classList?.contains('mobile-nav-item')) {
+    document.activeElement.blur();
+  }
   const activeTabId = currentRole === 'petani' && PETANI_SUBPAGES.has(viewId) ? 'menu' : viewId;
   document.getElementById(`mnav-${activeTabId}`)?.classList.add('active');
   updateMobileTopBar(viewId);
@@ -2153,7 +2055,6 @@ const VIEW_RENDERERS = {
       const storedTheme = getStoredColorScheme() || 'system';
       const sysTheme = getSystemColorScheme() === 'light' ? 'Terang' : 'Gelap';
       const onlineText = navigator.onLine ? '🟢 Online (Terhubung ke server)' : '📡 Mode Offline (Data lokal)';
-      const canInstall = !IS_NATIVE_APP && !isStandaloneMode() && Boolean(deferredInstallPrompt || isIosSafari());
 
       return `
         <div class="app-header">
@@ -2198,14 +2099,6 @@ const VIEW_RENDERERS = {
           </div>
 
           <div class="petani-menu-grid">
-            <button type="button" class="petani-menu-item" id="btn-menu-install" onclick="promptPwaInstall()" ${canInstall ? '' : 'hidden'}>
-              <span><strong>📲 Pasang Aplikasi ke Layar Utama HP</strong><br><small style="color:var(--text-muted)">Buka AgriSync layar penuh tanpa browser</small></span>
-              <span aria-hidden="true">↓</span>
-            </button>
-            ${IS_NATIVE_APP ? '' : `<button type="button" class="petani-menu-item" onclick="showLanding()">
-              <span><strong>🏠 Halaman Pengenalan AgriSync</strong><br><small style="color:var(--text-muted)">Lihat informasi ekosistem &amp; peran lain</small></span>
-              <span aria-hidden="true">→</span>
-            </button>`}
             <button type="button" class="petani-menu-item" onclick="doLogout()" style="border-color:rgba(239,68,68,0.3);color:var(--red-400)">
               <span><strong>🚪 Keluar / Ganti Akun</strong><br><small style="color:var(--text-muted)">Masuk ulang dengan akun lain</small></span>
               <span aria-hidden="true">→</span>
@@ -2920,7 +2813,7 @@ const VIEW_HOOKS = {
     },
     timeline: () => {},
     toko_peta: () => setTimeout(() => initTokoMap(), 100),
-    menu: () => updateInstallButtons(),
+    menu: () => {},
   },
   distributor: {
     peta: () => setTimeout(() => { initMap(-7.0, 108.0, 8); loadAndShowFarmerMarkers(); }, 100),
@@ -3310,36 +3203,6 @@ function animateNumbers() {
   });
 }
 
-function initScrollReveal() {
-  const sections = document.querySelectorAll('.section,.feature-card,.sdg-card,.flow-item');
-  const obs = new IntersectionObserver(entries => {
-    entries.forEach(e => {
-      if (e.isIntersecting) { e.target.classList.add('section-visible'); e.target.classList.remove('section-hidden'); }
-    });
-  }, { threshold: 0.1 });
-  sections.forEach(s => { s.classList.add('section-hidden'); obs.observe(s); });
-}
-
-function initNavbar() {
-  const nav = document.getElementById('navbar');
-  if (!nav) return;
-  window.addEventListener('scroll', () => nav.classList.toggle('scrolled', window.scrollY > 60));
-}
-
-function animateHeroStats() {
-  [{ id:'stat-1', target:12450 },{ id:'stat-2', target:3280 },{ id:'stat-3', target:48 }].forEach(({ id, target }) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    let start = 0;
-    const step = target / (2000 / 16);
-    const t = setInterval(() => {
-      start = Math.min(start + step, target);
-      el.textContent = Math.round(start).toLocaleString('id');
-      if (start >= target) clearInterval(t);
-    }, 16);
-  });
-}
-
 async function mulaiSiklusTanam(lahanId) {
   const varEl = document.getElementById('detail-varietas');
   const idVarietas = varEl?.value;
@@ -3382,21 +3245,10 @@ async function selesaikanSiklusTanam(siklusId, namaLahan) {
 // SECTION 17: INITIALIZATION
 // =============================================
 document.addEventListener('DOMContentLoaded', () => {
-  if (IS_NATIVE_APP) {
-    document.body.classList.add('native-apk');
-  }
   loadUser();
   syncThemeState();
   setOfflineBanner(!navigator.onLine);
-  updateInstallButtons();
   flushPendingTimelineChecks();
-
-  // Register Service Worker only on web (Capacitor bundles assets locally)
-  if (!IS_NATIVE_APP && 'serviceWorker' in navigator && window.location.protocol !== 'file:') {
-    navigator.serviceWorker.register('/sw.js').catch(err => {
-      console.warn('Service worker registration skipped:', err.message);
-    });
-  }
 
   // Native Android hardware back button handling
   if (IS_NATIVE_APP && window.Capacitor?.Plugins?.App) {
@@ -3404,14 +3256,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastBackPress = 0;
     CapApp.addListener('backButton', () => {
       const confirmModal = document.getElementById('app-confirm-modal');
-      const iosModal = document.getElementById('ios-install-modal');
       const authModal = document.getElementById('auth-modal');
       const sidebar = document.getElementById('sidebar');
 
       if (confirmModal?.style.display === 'flex') {
         closeConfirmModal();
-      } else if (iosModal?.style.display === 'flex') {
-        hideIosInstallModal();
       } else if (authModal?.style.display === 'flex') {
         if (currentUser) hideAuthModal();
         else CapApp.exitApp();
@@ -3433,17 +3282,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  window.addEventListener('beforeinstallprompt', e => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    updateInstallButtons();
-  });
-
-  window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    updateInstallButtons();
-  });
-
   window.addEventListener('online', () => {
     setOfflineBanner(false);
     flushPendingTimelineChecks();
@@ -3461,16 +3299,14 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (action === 'selesai-siklus' && id) selesaikanSiklusTanam(id, nama);
       return;
     }
-    if (e.target.id === 'auth-modal' && (!IS_NATIVE_APP || currentUser)) hideAuthModal();
-    if (e.target.id === 'ios-install-modal') hideIosInstallModal();
+    if (e.target.id === 'auth-modal' && currentUser) hideAuthModal();
     if (e.target.id === 'app-confirm-modal') closeConfirmModal();
   });
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       if (document.getElementById('app-confirm-modal')?.style.display === 'flex') closeConfirmModal();
-      else if (document.getElementById('auth-modal')?.style.display === 'flex' && (!IS_NATIVE_APP || currentUser)) hideAuthModal();
-      else if (document.getElementById('ios-install-modal')?.style.display === 'flex') hideIosInstallModal();
+      else if (document.getElementById('auth-modal')?.style.display === 'flex' && currentUser) hideAuthModal();
       else toggleMobileSidebar(false);
     } else if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute('role') === 'button' && e.target.tagName !== 'BUTTON') {
       e.preventDefault();
@@ -3486,41 +3322,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  initScrollReveal();
-  initNavbar();
-
-  // Auto-open app when launched as native APK, installed PWA, or shortcut
+  // Launch APK directly into logged-in dashboard or auth screen
   const params = new URLSearchParams(window.location.search);
   const shortcutView = params.get('view');
-  if (IS_NATIVE_APP) {
-    if (currentUser?.role && ROLE_CONFIG[currentUser.role]) {
-      showApp(currentUser.role, shortcutView);
-    } else {
-      clearUser();
-      document.getElementById('landing-page').classList.remove('active');
-      showAuthModal('petani');
-    }
-  } else if (isStandaloneMode() || params.get('source') === 'pwa') {
-    showApp(currentUser?.role || 'petani', shortcutView);
+  if (currentUser?.role && ROLE_CONFIG[currentUser.role]) {
+    showApp(currentUser.role, shortcutView);
+  } else {
+    clearUser();
+    showAuthModal('petani');
   }
-
-  // Hero stats animation
-  const heroStats = document.getElementById('hero-stats');
-  if (heroStats) {
-    const obs = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting) { animateHeroStats(); obs.disconnect(); }
-    }, { threshold: 0.5 });
-    obs.observe(heroStats);
-  }
-
-  // Smooth scroll
-  document.querySelectorAll('a[href^="#"]').forEach(a => {
-    a.addEventListener('click', e => {
-      e.preventDefault();
-      const t = document.querySelector(a.getAttribute('href'));
-      if (t) t.scrollIntoView({ behavior: 'smooth' });
-    });
-  });
 
   // CSS: spin animation
   if (!document.getElementById('agrisync-extra-css')) {

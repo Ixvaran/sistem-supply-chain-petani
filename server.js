@@ -7,6 +7,7 @@ const express = require('express');
 const mysql   = require('mysql2/promise');
 const cors    = require('cors');
 const os      = require('os');
+const path    = require('path');
 require('dotenv').config();
 
 const app  = express();
@@ -191,17 +192,22 @@ function ensureSchema() {
 // =============================================
 app.use(cors({ origin: '*', credentials: true }));
 app.use(express.json());
-app.get('/sw.js', (_req, res, next) => {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  res.setHeader('Service-Worker-Allowed', '/');
-  next();
+
+// Official Website (Landing Page + APK Download only; no web dashboard/PWA)
+app.get('/apk.html', (_req, res) => {
+  res.redirect(302, '/#unduh-apk');
 });
-app.get('/manifest.webmanifest', (_req, res, next) => {
-  res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache');
-  next();
+
+app.get('/downloads/AgriSync-v1.0.0.apk', (_req, res) => {
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.setHeader('Content-Disposition', 'attachment; filename="AgriSync-v1.0.0.apk"');
+  res.sendFile(path.join(__dirname, 'downloads', 'AgriSync-v1.0.0.apk'));
 });
-app.use(express.static(__dirname));
+
+app.use('/icons', express.static(path.join(__dirname, 'icons')));
+app.get('/landing.css', (_req, res) => res.sendFile(path.join(__dirname, 'landing.css')));
+app.get('/hero_rice_field.png', (_req, res) => res.sendFile(path.join(__dirname, 'hero_rice_field.png')));
+app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 // Simple request logger
 app.use((req, _res, next) => {
