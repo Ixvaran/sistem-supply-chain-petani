@@ -3,8 +3,9 @@
 ![AgriSync](hero_rice_field.png)
 
 > [!TIP]
-> **Website Resmi (Landing Page & Unduh APK):** https://agrisync-petani.vercel.app  
-> **Aplikasi Utama:** Khusus **Android APK (Capacitor 8)** — tidak ada aplikasi web/login di browser maupun PWA.  
+> **Website Resmi (Landing Page):** https://agrisync-petani.vercel.app  
+> **Unduh APK Langsung:** https://agrisync-petani.vercel.app/downloads/AgriSync-v1.0.0.apk (`4.2 MB`)  
+> **Health Check REST API:** https://agrisync-petani.vercel.app/api/ping  
 > **Stack:** HTML/CSS (Landing Page) · Android APK (Capacitor 8) · Node.js · Express · MySQL (Railway)
 
 **AgriSync** adalah platform rantai pasok pertanian (*agricultural supply chain*) yang memisahkan dengan tegas:
@@ -19,17 +20,17 @@
 > [!NOTE]
 > **Spesifikasi APK:** `id.agrisync.petani` · v`1.0.0` · **Android 7.0+ (`minSdk 24`)** · `targetSdk 36` · Ukuran **4.2 MB** · Langsung masuk ke layar **Login / Beranda Petani**.
 
-### Cara 1 — Unduh dari Website Resmi / Sideload Langsung
-1. Buka **https://agrisync-petani.vercel.app** di HP Android lalu ketuk **Unduh Aplikasi Android (APK)** *(file `downloads/AgriSync-v1.0.0.apk`)*.
+### Cara 1 — Unduh Langsung dari Website Resmi / Sideload
+1. Buka **https://agrisync-petani.vercel.app** di HP Android lalu ketuk **Unduh Aplikasi Android (APK)** — atau unduh langsung di **https://agrisync-petani.vercel.app/downloads/AgriSync-v1.0.0.apk**.
 2. Buka file `.apk` tersebut dari aplikasi **File Manager** / unduhan HP.
 3. Jika muncul peringatan keamanan, ketuk **Setelan** lalu aktifkan **"Izinkan dari sumber ini"** (*Install unknown apps*).
 4. Ketuk **Instal** dan tunggu hingga selesai *(jika versi lama masih terpasang, timpa/perbarui langsung)*.
 5. Buka **AgriSync**, lalu masuk dengan akun demo **`petani` / `petani123`** *(atau daftar akun baru lewat tab Daftar Petani)*.
 
 ### Cara 2 — Install Cepat via Kabel USB (`adb`)
-Jika HP Android terhubung ke laptop dan **USB Debugging** sudah aktif:
+Jika repo sudah di-clone, HP Android terhubung ke laptop, dan **USB Debugging** sudah aktif:
 ```bash
-adb install -r releases/AgriSync-v1.0.0.apk
+adb install -r downloads/AgriSync-v1.0.0.apk
 ```
 
 ---
